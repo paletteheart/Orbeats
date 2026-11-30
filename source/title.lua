@@ -5,7 +5,6 @@ local gfx <const> = pd.graphics
 local tmr <const> = pd.timer
 local ease <const> = pd.easingFunctions
 local floor <const> = math.floor
-local ceil <const> = math.ceil
 local min <const> = math.min
 local max <const> = math.max
 local abs <const> = math.abs
@@ -123,25 +122,11 @@ local accelChange = {}
 local smoothAccel = {}
 local recentAccel = {x = {}, y = {}}
 local parallax = {x = 0, y = 0}
-local bgParallaxMult <const> = 13
-local titleParallaxMult <const> = 40
+local bgParallaxMult <const> = 20
+local titleParallaxMult <const> = 60
 -- misc vars
 local fadeOut = 1
 local fadeIn = 0
-
-local function sign(number)
-    return number > 0 and 1 or (number == 0 and 0 or -1)
-end
-
-local function trunc(number)
-    if sign(number) > 0 then
-        return floor(number*100)*0.01
-    elseif sign(number) < 0 then
-        return ceil(number*100)*0.01
-    else
-        return number
-    end
-end
 
 function updateTitleScreen()
    playMenuMusic()

@@ -180,8 +180,11 @@ local cursorPos = crankPos
 local cursorFlipped = false
 local flipTrail = 0
 local flipPos = 0
-local health = 100
-local noteDamage = 20
+local maxHealth <const> = 100
+local health = maxHealth
+local noteDamage = maxHealth*0.2
+disableHeal = false
+disableDamage = false
 failed = false
 
 -- Song variables
@@ -252,8 +255,9 @@ local function isBeforeSong()
     if fakeCurrentBeat < 0 then return true else return false end
 end
 
---#region Combo handling
+--#region Stat handling
 local function incrementCombo()
+    if settings.autoMode then return end
     combo += 1
     if combo > largestCombo then largestCombo = combo end
 
@@ -266,6 +270,24 @@ end
 local function breakCombo()
     -- if combo >= minimumCombo and settings.toggleSfx then sfx.combo_break:play() end
     combo = 0
+end
+
+local function incrementHitNotes(perfect)
+    if settings.autoMode then return end
+    if perfect then perfectHits += 1 end
+    hitNotes += 1
+end
+
+local function dealDamage()
+    if disableDamage or health == 0 then return end
+    health -= noteDamage
+    health = mathMax(0, health)
+end
+
+local function healDamage()
+    if disableHeal or health == maxHealth then return end
+    health += noteDamage*0.5
+    health = mathMin(maxHealth, health)
 end
 --#endregion
 
@@ -286,7 +308,7 @@ end
 
 --#region Hit text handling
 local function updateHitTextPos(position)
-    if not settings.centerHitText and not tutorial then return end -- escape if not centering the text
+    if not settings.centerHitText and not tutorial and not settings.autoMode then return end -- escape if not centering the text
     hitTextX, hitTextY = pointFromCirclePosition(orbitCenterX, orbitCenterY,  20, position+90)
 end
 
@@ -298,7 +320,7 @@ local function updateHitTextDisplay(hitScore)
         missedNotes += 1
         hitTextDisplay = hitText.miss
         -- lower health
-        health -= noteDamage
+        dealDamage()
     elseif hitScore < currentMaxPoints*0.65 then
         hitTextDisplay = hitText.ok
     elseif hitScore < currentMaxPoints*0.75 then
@@ -311,6 +333,7 @@ local function updateHitTextDisplay(hitScore)
 end
 
 local function drawHitText(x, y, bgCol)
+    if settings.autoMode then return end
     local hitTextWidth, hitTextHeight = hitTextDisplay:getSize()
     local totalHitWidth
     -- local showScore = hitTextDisplay ~= hitText.perfect and hitTextDisplay ~= hitText.miss
@@ -363,6 +386,7 @@ local function getHitScore(noteDistance)
     return mathFloor((currentMaxPoints/(1+((noteDistance-perfectDistance)/(hitForgiveness-perfectDistance)))))
 end
 
+local isPerfect = false
 local function killNote(noteIndex)
     -- add the score if killing a hold note
     if noteInstances[noteIndex].duration ~= 0 and noteInstances[noteIndex].startRadius ~= nil then
@@ -375,11 +399,12 @@ local function killNote(noteIndex)
             if noteInstances[noteIndex].endRadius >= orbitRadius-perfectDistance then
                 hitScore = currentMaxPoints
                 score += currentMaxPoints
-                perfectHits += 1
+                isPerfect = true
                 showHitScore = false
             else
                 hitScore = mathFloor(currentMaxPoints*percentHit)
                 score += hitScore
+                isPerfect = false
                 hitScoreDisplay = hitScore
                 showHitScore = true
             end
@@ -394,13 +419,13 @@ local function killNote(noteIndex)
             hitScoreDisplay = hitScore
             showHitScore = true
         end
-        hitNotes += 1
+        incrementHitNotes(isPerfect)
         hitTextTimer = hitTextTime
         updateHitTextDisplay(hitScore)
         if hitScore >= 50 then incrementCombo() end
     end
     -- flip the cursor if playing in one button mode and killing a flip note
-    if settings.oneButtonMode and noteInstances[noteIndex].className == "FlipNote" then
+    if settings.oneButtonMode and noteInstances[noteIndex].className and not settings.noCrankMode == "FlipNote" then
         flipCursor()
     end
     tableInsert(notePool, noteInstances[noteIndex])
@@ -429,8 +454,8 @@ local function checkNoteHit(noteIndex, note, trigger, alwaysPerfect)
     if not settings.noCrankMode and not isCursorWithinNote(note:getNoteAngles()) then
         return false
     end
-    -- check that the trigger is met
-    if not trigger then return false end
+    -- check that the trigger is met (or if autoMode)
+    if not trigger and not settings.autoMode then return false end
 
     -- note is hit
 
@@ -438,18 +463,19 @@ local function checkNoteHit(noteIndex, note, trigger, alwaysPerfect)
     updateHitTextPos(note.hitPos)
 
     -- if alwaysPerfect, then skip calculating score
-    if alwaysPerfect ~= nil and alwaysPerfect then
+    if alwaysPerfect then
         --remove note if a short note, begin hitting if a long note
         if note.endRadius == note.radius then
             score += currentMaxPoints
             killNote(noteIndex)
             hitTextDisplay = hitText.perfect
             showHitScore = false
-            perfectHits += 1
+            isPerfect = true
         else
             note:beginHitting(orbitRadius, true)
             hitTextDisplay = hitText.perfect
             showHitScore = false
+            isPerfect = false
         end
     else  
         --figure out how many points you get
@@ -461,13 +487,14 @@ local function checkNoteHit(noteIndex, note, trigger, alwaysPerfect)
             if noteDistance <= perfectDistance then
                 score += currentMaxPoints
                 hitTextDisplay = hitText.perfect
-                perfectHits += 1
+                isPerfect = true
                 showHitScore = false
             else
                 -- this equation calculates the amount of points you get (between 100 and 50) proportional to the where the noteDistance is between the perfectDistance and the hitForgiveness
                 -- Probably don't mess with this equation
                 hitScore = getHitScore(noteDistance)
                 score += hitScore
+                isPerfect = false
                 updateHitTextDisplay(hitScore)
                 showHitScore = true
             end
@@ -488,7 +515,7 @@ local function checkNoteHit(noteIndex, note, trigger, alwaysPerfect)
                     note:beginHitting(orbitRadius, false)
                 end
             else
-                -- if it's a catch, resume hitting and undo the 
+                -- if it's a catch, resume hitting
                 hitTextDisplay = hitText.catch
                 showHitScore = false
                 note:resumeHitting(orbitRadius)
@@ -497,7 +524,7 @@ local function checkNoteHit(noteIndex, note, trigger, alwaysPerfect)
         end
     end
     -- up your health
-    health += noteDamage * 0.5
+    healDamage()
     -- create particles
     if settings.particles then
         if settings.noCrankMode then cursorX, cursorY = pointFromCirclePosition(orbitCenterX, orbitCenterY, orbitRadius, note.currentPos-90) end
@@ -506,7 +533,7 @@ local function checkNoteHit(noteIndex, note, trigger, alwaysPerfect)
     
     if note.finishBeat == nil then
         -- up the hit note score and combo counter
-        hitNotes += 1
+        incrementHitNotes(isPerfect)
         incrementCombo()
         -- play sfx
         if settings.toggleSfx then
@@ -557,7 +584,7 @@ local function updateLongNote(note, noteIndex)
         workingBeat = currentBeat
     end
 
-    if (settings.noCrankMode or isCursorWithinNote(note:getNoteAngles())) and buttonHeld then
+    if (settings.noCrankMode or isCursorWithinNote(note:getNoteAngles())) and (buttonHeld or settings.autoMode) then
         -- continue hitting note
         if settings.particles then
             if settings.noCrankMode then cursorX, cursorY = pointFromCirclePosition(orbitCenterX, orbitCenterY, orbitRadius, note.currentPos-90) end
@@ -622,7 +649,7 @@ local function updateNotes()
                 updateHitTextPos(note.hitPos)
                 showHitScore = false
                 -- lower health
-                health -= noteDamage
+                dealDamage()
             end
         elseif note.hitting then -- check if you're already hitting it
             tableInsert(hittingNotes, i)
@@ -653,6 +680,8 @@ local function updateNotes()
 
         local hitDistThreshold = (note.radius >= orbitRadius-hitForgiveness and note.radius < orbitRadius) or ((oldRadius < orbitRadius or note.radius <= orbitRadius+hitForgiveness) and note.radius >= orbitRadius)
         local holdDistThreshold = (oldRadius < orbitRadius+hitForgiveness or note.radius <= orbitRadius+hitForgiveness) and note.radius >= orbitRadius
+        -- This makes notes always hit on the orbit exactly when in auto mode.
+        if settings.autoMode then hitDistThreshold = holdDistThreshold end
 
         -- Check if note can be hit or is being hit
         if note.className == "SlideNote" then
@@ -943,7 +972,7 @@ local function updateEffects()
                     songBpm = nextBpmChange.bpm
                     tableRemove(bpmChanges, 1)
                     referenceTime = musicTime
-                    referenceBeat = currentBeat + beatOffset + settings.audioOffset
+                    referenceBeat = currentBeat + beatOffset
                 end
             end
         end
@@ -970,6 +999,42 @@ local function addRestartMenuItem()
 end
 --#endregion
 
+--#region Mod handling
+local mods <const> = {
+    "oneButtonMode",
+    "noCrankMode",
+    "autoMode",
+    "damageMode",
+    "speed",
+}
+local modDefaults <const> = {
+    oneButtonMode = false,
+    noCrankMode = false,
+    autoMode = false,
+    damageMode = "normal",
+    speed = 1.0,
+}
+local storedMods = {}
+local function storeMods()
+    for i=#mods,1,-1 do
+        local mod = mods[i]
+        storedMods[mod] = settings[mod]
+    end
+end
+local function resetMods()
+    for i=#mods,1,-1 do
+        local mod = mods[i]
+        settings[mod] = modDefaults[mod]
+    end
+end
+local function restoreMods()
+    for i=#mods,1,-1 do
+        local mod = mods[i]
+        settings[mod] = storedMods[mod]
+    end
+end
+--#endregion
+
 --#endregion
 
 --#region Global functions
@@ -977,17 +1042,16 @@ end
 local timeSinceStart
 function updateSong()
     -- update the fake beat if the music isn't playing
-    timeSinceStart = (pd.sound.getCurrentTime()-startTime-3)*settings.speed
-    fakeCurrentBeat = (timeSinceStart)*(songBpm/60)-beatOffset + settings.audioOffset
+    timeSinceStart = ((pd.sound.getCurrentTime()-startTime-3)*settings.speed) + settings.audioOffset*0.001
+    fakeCurrentBeat = (timeSinceStart)*(songBpm/60)-beatOffset
 
     -- update the audio timer variable
-    musicTime = music:getOffset()
+    musicTime = music:getOffset() + settings.audioOffset*0.001
     -- update the current beat
-    currentBeat = ((musicTime-referenceTime) / (60/songBpm))-beatOffset + settings.audioOffset + referenceBeat
+    currentBeat = ((musicTime-referenceTime) / (60/songBpm))-beatOffset + referenceBeat
 
-    -- clamp health
-    health = mathMin(100, mathMax(0, health))
-    if health == 0 and (not tutorial or comboTutorial) then
+    -- check for failure
+    if health <= 0 and (not tutorial or comboTutorial) and not disableDamage then
         failed = true
     end
 
@@ -1068,6 +1132,7 @@ function updateSong()
                 tutorial = false
                 comboTutorial = false
                 menu:removeAllMenuItems()
+                restoreMods() -- enable your selected mods again
                 return "tutorialSelect"
             else
                 setSongSelectMenuItems()
@@ -1095,11 +1160,13 @@ function updateSong()
     return "song"
 end
 
-
+local halfCombo
+local healthBarDither <const> = {0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA}
 function drawSong()
     invertedScreen = invertedScreen and not reduceFlashing
 
-    if (missedNotes == 0 and combo >= #songTable.notes and not invertedScreen or (missedNotes > 0 or combo < #songTable.notes) and invertedScreen) and not tutorial then
+    halfCombo = (missedNotes == 0 and combo >= #songTable.notes and not settings.autoMode)
+    if ((halfCombo and not invertedScreen) or (not halfCombo and invertedScreen)) and not tutorial then
         gfx.setImageDrawMode(gfx.kDrawModeInverted)
         gfx.clear(gfx.kColorBlack)
     end
@@ -1115,24 +1182,26 @@ function drawSong()
 
 
         --draw the point total
-        gfx.drawText(score, 2, 2, fontFamilies.orbeatsSmall)
+        if not settings.autoMode then gfx.drawText(score, 2, 2, fontFamilies.orbeatsSmall) end
         -- if hit text isn't centered, draw here
         if not settings.centerHitText then drawHitText(2, 13) end
 
     end
 
-    if not tutorial or comboTutorial then
+    if (not tutorial or comboTutorial) and not settings.autoMode then
         --draw the combo counter
         if combo >= minimumCombo then
             comboText:draw(2, 215)
             gfx.drawText(combo, 2+comboTextWidth+1, 215, fontFamilies.orbeatsSans)
         end
-
+        
         --draw the health bar
-        gfx.setColor(gfx.kColorBlack)
-        gfx.setPattern({0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA})
-        gfx.setLineWidth(5)
-        gfx.drawLine(0, screenHeight-3, screenWidth*(health*0.01), screenHeight-3)
+        if not (disableDamage or noteDamage == maxHealth) then
+            gfx.setColor(gfx.kColorBlack)
+            gfx.setPattern(healthBarDither)
+            gfx.setLineWidth(5)
+            gfx.drawLine(0, screenHeight-3, screenWidth*(health*0.01), screenHeight-3)
+        end
     end
 
     -- draw the tutorial exit text
@@ -1253,6 +1322,7 @@ function drawSong()
     end
 end
 
+
 function setUpSong(bpm, bpmChange, newBeatOffset, musicFilePath, tablePath)
     -- set song data vars
     songTable = json.decodeFile(pd.file.open(tablePath))
@@ -1295,7 +1365,7 @@ function setUpSong(bpm, bpmChange, newBeatOffset, musicFilePath, tablePath)
     fadeOut = 1
     fadeIn = 0
     songEnded = false
-    health = 100
+    health = maxHealth
     failed = false
     -- Music Variables
     lastBeat = -(songBpm/60)*3
@@ -1312,10 +1382,33 @@ function setUpSong(bpm, bpmChange, newBeatOffset, musicFilePath, tablePath)
     lastMovementBeatX = lastBeat
     lastMovementBeatY = lastMovementBeatX
     lastNoteChecked = -8
+
+    -- Disable mods for the tutorials
+    if tutorial then
+        storeMods()
+        resetMods()
+    end
 end
 
 function setScoreMult(mult)
     currentMaxPoints = math.floor(maxNoteScore*mult)
+end
+
+function updateDamage()
+    disableHeal, disableDamage = false, false
+    noteDamage = maxHealth*0.2
+    if settings.damageMode == "normal" then return end
+
+    if settings.damageMode == "no fail" then
+        disableDamage = true
+        return
+    end
+
+    disableHeal = true
+    if settings.damageMode == "no heal" then return end
+    
+    -- no miss is chosen
+    noteDamage = maxHealth
 end
 
 function setGameMenuItems(isTutorial)

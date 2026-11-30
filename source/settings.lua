@@ -16,12 +16,14 @@ local tabIcons <const> = {
     system = gfx.image.new("sprites/settingsTab3"),
 }
 
+local audioOffsetDefault = 35
+if pd.isSimulator then audioOffsetDefault = 0 end
 local settingDefaults <const> = {
     -- system settings
     songSorting = "bpm",
     favoritesFirst = true,
     drawFps = false,
-    audioOffset = -0.07,
+    audioOffset = audioOffsetDefault,
 
     -- visual settings
     particles = true,
@@ -56,6 +58,7 @@ local settingDefaults <const> = {
     tutorialPlayed = false,
     favorites = {},
 }
+audioOffsetDefault = nil
 
 -- define variables
 settings = pd.datastore.read("settings")

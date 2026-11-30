@@ -1,7 +1,5 @@
 
-import "game"
-
--- Define constants
+--#region Define constants
 local pd <const> = playdate
 local gfx <const> = pd.graphics
 local tmr <const> = pd.timer
@@ -59,53 +57,54 @@ local sortOptions <const> = {
 	"bpm"
 }
 
-local function sortSongListByName()
+local function isSongFavorited(songFolder) -- needs to be here for sorting by favorites
+    local favorited = false
+
+    for i=#settings.favorites,1,-1 do
+
+        if settings.favorites[i] == songFolder then
+            favorited = true
+            break
+        end
+
+    end
+
+    return favorited
+end
+
+local function sortSongListByName(favFirst)
     local sortedList = {}
     for i, v in ipairs(songList) do
         sortedList[i] = v  -- Copy original table's content to the new table
     end
+
     table.sort(sortedList, function(a, b)
         local loweredAName = string.lower(a.name)
         local loweredBName = string.lower(b.name)
         local loweredAArtist = string.lower(a.artist)
         local loweredBArtist = string.lower(b.artist)
 
-        if loweredAName ~= loweredBName then
-            return loweredAName < loweredBName
-        else
-            if loweredAArtist ~= loweredBArtist then
-                return loweredAArtist < loweredBArtist
-            else
-                return a.bpm < b.bpm
+        if favFirst then
+            local isAFav = isSongFavorited(a.folder)
+
+            if isAFav ~= isSongFavorited(b.folder) then
+                return isAFav
             end
         end
-    end)
-    return sortedList
-end
-local function sortSongListByArtist()
-    local sortedList = {}
-    for i, v in ipairs(songList) do
-        sortedList[i] = v  -- Copy original table's content to the new table
-    end
-    table.sort(sortedList, function(a, b)
-        local loweredAName = string.lower(a.name)
-        local loweredBName = string.lower(b.name)
-        local loweredAArtist = string.lower(a.artist)
-        local loweredBArtist = string.lower(b.artist)
+        
+        if loweredAName ~= loweredBName then
+            return loweredAName < loweredBName
+        end
 
         if loweredAArtist ~= loweredBArtist then
             return loweredAArtist < loweredBArtist
-        else
-            if loweredAName ~= loweredBName then
-                return loweredAName < loweredBName
-            else
-                return a.bpm < b.bpm
-            end
         end
+
+        return a.bpm < b.bpm
     end)
     return sortedList
 end
-local function sortSongListByBpm()
+local function sortSongListByArtist(favFirst)
     local sortedList = {}
     for i, v in ipairs(songList) do
         sortedList[i] = v  -- Copy original table's content to the new table
@@ -116,15 +115,54 @@ local function sortSongListByBpm()
         local loweredAArtist = string.lower(a.artist)
         local loweredBArtist = string.lower(b.artist)
 
-        if a.bpm ~= b.bpm then
-            return a.bpm < b.bpm
-        else
-            if loweredAName ~= loweredBName then
-                return loweredAName < loweredBName
-            else
-                return loweredAArtist < loweredBArtist
+        if favFirst then
+            local isAFav = isSongFavorited(a.folder)
+
+            if isAFav ~= isSongFavorited(b.folder) then
+                return isAFav
             end
         end
+
+        if loweredAArtist ~= loweredBArtist then
+            return loweredAArtist < loweredBArtist
+        end
+
+        if loweredAName ~= loweredBName then
+            return loweredAName < loweredBName
+        end
+
+        return a.bpm < b.bpm
+    end)
+    return sortedList
+end
+local function sortSongListByBpm(favFirst)
+    local sortedList = {}
+    for i, v in ipairs(songList) do
+        sortedList[i] = v  -- Copy original table's content to the new table
+    end
+    table.sort(sortedList, function(a, b)
+        local loweredAName = string.lower(a.name)
+        local loweredBName = string.lower(b.name)
+        local loweredAArtist = string.lower(a.artist)
+        local loweredBArtist = string.lower(b.artist)
+
+        if favFirst then
+            local isAFav = isSongFavorited(a.folder)
+
+            if isAFav ~= isSongFavorited(b.folder) then
+                return isAFav
+            end
+        end
+
+        if a.bpm ~= b.bpm then
+            return a.bpm < b.bpm
+        end
+
+        if loweredAName ~= loweredBName then
+            return loweredAName < loweredBName
+        end
+
+        return loweredAArtist < loweredBArtist
     end)
     return sortedList
 end
@@ -161,6 +199,7 @@ local albumArtSize <const> = 64
 local albumArtCenter <const> = albumArtSize/2
 local difficultyArtSize <const> = 48
 local difficultyArtCenter <const> = difficultyArtSize/2
+local faveIcon <const> = gfx.image.new("sprites/favoriteIcon")
 
 local tickerTextPlay <const> = gfx.imageWithText("Play:"..char.up.."/"..char.A.." "..char.div.." Back:"..char.down.."/"..char.B.." "..char.div.." ", 400, 400, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSans)
 local tickerTextConfirm <const> = gfx.imageWithText("Confirm:"..char.up.."/"..char.A.." "..char.div.." Back:"..char.down.."/"..char.B.." "..char.div.." ", 400, 400, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSans)
@@ -256,7 +295,9 @@ local damageMult <const> = {
     0.5,
 }
 
--- Define variables
+--#endregion
+
+--#region Define variables
 -- Misc variables
 
 local leftHeldFor = 0 -- a measurement in ticks of how long left has been held
@@ -268,14 +309,43 @@ local currentSongList = {}
 currentSong = {}
 currentDifficulty = ""
 local mapList = {}
-if hasSongs then
+local needsSorting = false
+local needsSaving = false
+local function sortSongs()
+
+    needsSorting = false
+    needsSaving = true
+
+    if settings.favoritesFirst then
+        if settings.songSorting == sortOptions[1] then
+            currentSongList = sortSongListByArtist(true)
+            return
+        end
+        
+        if settings.songSorting == sortOptions[2] then
+            currentSongList = sortSongListByName(true)
+            return
+        end
+
+        currentSongList = sortSongListByBpm(true)
+        return
+    end
+    
     if settings.songSorting == sortOptions[1] then
         currentSongList = songListSortedByArtist
-    elseif settings.songSorting == sortOptions[2] then
-        currentSongList = songListSortedByName
-    else
-        currentSongList = songListSortedByBpm
+        return
     end
+
+    if settings.songSorting == sortOptions[2] then
+        currentSongList = songListSortedByName
+        return
+    end
+
+    currentSongList = songListSortedByBpm
+end
+if hasSongs then
+    sortSongs()
+    needsSaving = false
     currentSong = currentSongList[1]
     currentDifficulty = currentSong.difficulties[1]
     mapList = currentSong.difficulties
@@ -329,18 +399,23 @@ tickerTimer.repeats = true
 local inputTimer = tmr.new(0)
 local controlsTimer = tmr.new(0)
 
--- Local functions
+--#endregion
+
+--#region Local functions
 
 local function getInputMode()
     -- check if it's on vizualizer mode
-    if settings.autoMode then return modeOptions[5] end
+    if settings.autoMode and settings.noCrankMode then return modeOptions[5] end
     -- check if it's one button, no crank, or both
     if settings.oneButtonMode then
         if settings.noCrankMode then return modeOptions[4] end
         return modeOptions[2]
     elseif settings.noCrankMode then return modeOptions[3]
     -- if none of the above, it's classic mode
-    else return modeOptions[1] end
+    else
+        settings.autoMode, settings.noCrankMode, settings.oneButtonMode = false, false, false
+        return modeOptions[1]
+    end
 end
 
 local function getSpeed(option)
@@ -355,31 +430,6 @@ local function getSpeedLabel(speed)
         if speed == speedOptions[i] then return speedOptionLabels[i] end
     end
     return "?"
-end
-
-local function isSongFavorited(songFolder)
-    local favorited = false
-
-    for i=#settings.favorites,1,-1 do
-
-        if settings.favorites[i] == songFolder then
-            favorited = true
-            break
-        end
-
-    end
-
-    return favorited
-end
-
-local function sortSongs()
-    if settings.songSorting == sortOptions[1] then
-        currentSongList = songListSortedByArtist
-    elseif settings.songSorting == sortOptions[2] then
-        currentSongList = songListSortedByName
-    else
-        currentSongList = songListSortedByBpm
-    end
 end
 
 local function updateScoreMult()
@@ -437,7 +487,78 @@ function getImage(path, mapNum)
     return imageCache[path]
 end
 
--- Global functions
+-- System Menu Items Functions
+-- sorting items
+local function addSortByMenuItem()
+	return menu:addOptionsMenuItem("Sort By", sortOptions, settings.songSorting, function(option)
+		settings.songSorting = option
+        needsSorting = true
+	end)
+end
+local function addFavoritesFirstMenuItem()
+    return menu:addCheckmarkMenuItem("Faves First", settings.favoritesFirst, function (checked)
+        settings.favoritesFirst = checked
+        needsSorting = true
+    end)
+end
+local function addFavoriteMenuItem()
+    return menu:addCheckmarkMenuItem("Fave Song", isSongFavorited(currentSong.folder), function (checked)
+
+        for i=#settings.favorites,1,-1 do
+
+            if settings.favorites[i] == currentSong.folder then
+                table.remove(settings.favorites, i)
+                break
+            end
+
+        end
+
+        if checked then
+            table.insert(settings.favorites, currentSong.folder)
+        end
+
+        if settings.favoritesFirst then needsSorting = true end
+    end)
+end
+
+-- modifier items
+local function addModeMenuItem()
+	return menu:addOptionsMenuItem("Input", modeOptions, getInputMode(), function (option)
+        settings.autoMode, settings.oneButtonMode, settings.noCrankMode = false, false, false
+
+        if option == modeOptions[5] then
+            settings.autoMode = true
+            settings.noCrankMode = true
+        elseif option == modeOptions[4] then
+            settings.oneButtonMode, settings.noCrankMode = true, true
+        elseif option == modeOptions[3] then
+            settings.noCrankMode = true
+        elseif option == modeOptions[2] then
+            settings.oneButtonMode = true
+        end
+
+        needsSaving = true
+    end)
+end
+local function addSpeedMenuItem()
+    return menu:addOptionsMenuItem("Speed", speedOptionLabels, getSpeedLabel(settings.speed), function (option)
+        settings.speed = getSpeed(option)
+
+        needsSaving = true
+    end)
+end
+local function addDamageMenuItem()
+    return menu:addOptionsMenuItem("Damage", damageOptions, settings.damageMode, function (option)
+        settings.damageMode = option
+        updateDamage()
+        needsSaving = true
+    end)
+end
+
+
+--#endregion
+
+--#region Global functionsWhereas recognition of the inherent dignityWhereas recognition of the inherent dignity
 
 function resetSongSelectAnim()
     init = false
@@ -461,6 +582,12 @@ function updateSongSelect()
         oldSongSelectionTime = 0
         resetAnimTimers()
         init = true
+    end
+
+    if needsSorting then sortSongs() end
+    if needsSaving then
+        pd.datastore.write(settings, "settings")
+        needsSaving = false
     end
 
     playMenuMusic()
@@ -698,7 +825,7 @@ function updateSongSelect()
     return "songSelect"
 end
 
-
+--#region Draw Vars & Consts
 local sheenX, songBarY
 local pathTable, songPath
 local mapDistDiff, menuDist
@@ -720,6 +847,7 @@ local tickerPadding <const> = 4
 local dataBubbleWidth <const> = 100
 local dataBubbleHeight <const> = 89
 local dataBubbleY <const> = 80
+--#endregion
 function drawSongSelect()
     -- update the menu Y
     menuY = menuYTimer.value
@@ -830,6 +958,10 @@ function drawSongSelect()
                     albumX, albumY = pointToTwos(albumX, albumY)
                     
                     getImage(table.concat({"songs/", currentSongList[i].folder, "/albumArt.pdi"})):draw(albumX, albumY)
+
+                    if isSongFavorited(currentSongList[i].folder) then
+                        faveIcon:drawCentered(albumX+albumArtSize, albumY)
+                    end
                 end
             end
         end
@@ -931,99 +1063,6 @@ function drawSongSelect()
     end
 end
 
-
-
-function closeDistance(currentVal, targetVal, speed)
-    local newVal = currentVal
-    if currentVal ~= targetVal then
-        local change = (targetVal - currentVal)*speed
-        newVal = currentVal+change
-    end
-    return newVal
-end
-
-function round(number)
-    local integralPart = floor(number)
-    local fractionalPart = number - integralPart
-
-    if fractionalPart == 0.5 then
-        -- Check if the integral part is even
-        if integralPart % 2 == 0 then
-            return integralPart  -- Round to the nearest even number
-        else
-            return floor(number + 0.5)  -- Round up for odd integral part
-        end
-    else
-        return floor(number + 0.5)  -- Round normally for other cases
-    end
-end
-
-function replaceTimer(timer, ...)
-    timer:remove()
-    return tmr.new(...)
-end
-
--- System Menu Items Functions
-
--- sorting items
-local function addSortByMenuItem()
-	return menu:addOptionsMenuItem("Sort By", sortOptions, settings.songSorting, function(option)
-		settings.songSorting = option
-        print(option)
-        sortSongs()
-	end)
-end
-local function addFavoritesFirstMenuItem()
-    return menu:addCheckmarkMenuItem("Faves First", settings.favoritesFirst, function (checked)
-        settings.favoritesFirst = checked
-        sortSongs()
-    end)
-end
-local function addFavoriteMenuItem()
-    return menu:addCheckmarkMenuItem("Fave Song", isSongFavorited(currentSong.folder), function (checked)
-
-        for i=#settings.favorites,1,-1 do
-
-            if settings.favorites[i] == currentSong.folder then
-                table.remove(settings.favorites, i)
-                break
-            end
-
-        end
-
-        if checked then
-            table.insert(settings.favorites, currentSong.folder)
-        end
-    end)
-end
-
--- modifier items
-local function addModeMenuItem()
-	return menu:addOptionsMenuItem("Input", modeOptions, getInputMode(), function (option)
-        settings.autoMode, settings.oneButtonMode, settings.noCrankMode = false, false, false
-
-        if option == modeOptions[5] then
-            settings.autoMode = true
-        elseif option == modeOptions[4] then
-            settings.oneButtonMode, settings.noCrankMode = true, true
-        elseif option == modeOptions[3] then
-            settings.noCrankMode = true
-        elseif option == modeOptions[2] then
-            settings.oneButtonMode = true
-        end
-    end)
-end
-local function addSpeedMenuItem()
-    return menu:addOptionsMenuItem("Speed", speedOptionLabels, getSpeedLabel(settings.speed), function (option)
-        settings.speed = getSpeed(option)
-    end)
-end
-local function addDamageMenuItem()
-    return menu:addOptionsMenuItem("Damage", damageOptions, settings.damageMode, function (option)
-        settings.damageMode = option
-    end)
-end
-
 function setSongSelectMenuItems()
     -- reset system menu items
     menu:removeAllMenuItems()
@@ -1039,3 +1078,5 @@ function setSongSelectMenuItems()
         addSpeedMenuItem()
     end
 end
+
+--#endregion

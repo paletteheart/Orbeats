@@ -7,19 +7,22 @@ import "CoreLibs/easing"
 
 playdate.display.setRefreshRate(50) -- up here so image caches render right
 
+-- these should be loaded first
 import "common"
+import "settings"
+import "stats"
+
 import "particles"
-import "songs"
 import "game"
 import "endScreen"
+import "songs"
 import "title"
 import "menu"
 import "tutorials"
-import "stats"
-import "settings"
 import "reset"
-import "levelEditor"
 import "discord"
+
+-- import "levelEditor"
 
 -- Define constants
 local pd <const> = playdate
@@ -166,10 +169,14 @@ function pd.gameWillPause()
 	-- used to update the values in the menu
 	if gameState == "songSelect" then setSongSelectMenuItems() end
 end
-function pd.gameWillResume()
-	-- for saving when you change the sorting or mods
-	if gameState == "songSelect" then pd.datastore.write(settings, "settings") end
-end
+-- kinda useless for now until they fix the bug of this being called before menu item callbacks
+-- function pd.gameWillResume()
+-- 	print("will resume")
+-- 	-- for saving when you change the sorting or mods
+-- 	if gameState == "songSelect" then
+-- 		pd.datastore.write(settings, "settings")
+-- 	end
+-- end
 
 -- instantly restart the level in the simulator if pressed
 function pd.keyPressed(key)

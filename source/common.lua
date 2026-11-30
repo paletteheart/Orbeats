@@ -2,8 +2,10 @@
 -- Define constants
 local pd <const> = playdate
 local gfx <const> = pd.graphics
+local tmr <const> = pd.timer
 
 local floor <const> = math.floor
+local ceil <const> = math.ceil
 local abs <const> = math.abs
 local sin <const> = math.sin
 local cos <const> = math.cos
@@ -57,6 +59,70 @@ end
 ---@return integer
 function pointToTwos(x, y)
     return floor(x*0.5)*2, floor(y*0.5)*2
+end
+
+--- Returns a number between currentVal and targetVal. Speed
+--- determines which the returned value is closer to, with 0
+--- returning currentVal and 1 returning targetVal.
+---@param currentVal number
+---@param targetVal number
+---@param speed number
+---@return number
+function closeDistance(currentVal, targetVal, speed)
+    if currentVal ~= targetVal then
+        return currentVal + (targetVal - currentVal)*speed
+    end
+    return currentVal
+end
+
+--- Returns -1, 0, or 1 according to the sign of the given
+--- number.
+---@param number number
+---@return integer
+function sign(number)
+    return number > 0 and 1 or (number == 0 and 0 or -1)
+end
+
+--- Truncates a number to the specified power of ten.
+---
+--- A power of 1 is equivalent to `math.floor`. A power of
+--- 0.1 truncates to the tenth, and 0.01 truncates to the
+--- hundreth.
+--- 
+--- Power default to 0.01.
+---@param number number
+---@param power number
+---@return number
+function trunc(number, power)
+    if sign(number) == 0 then return number end
+
+    if power == nil then power = 0.01 end
+    local iPower = 1/power
+
+    if sign(number) > 0 then
+        return floor(number*iPower)*power
+    end
+
+    return ceil(number*iPower)*power
+end
+
+--- Returns the nearest integer.
+---@param number number
+---@return integer
+function round(number)
+    local integralPart = floor(number)
+    local fractionalPart = number - integralPart
+
+    if fractionalPart == 0.5 then
+        -- Check if the integral part is even
+        if integralPart % 2 == 0 then
+            return integralPart  -- Round to the nearest even number
+        else
+            return integralPart+1  -- Round up for odd integral part
+        end
+    else
+        return floor(number + 0.5)  -- Round normally for other cases
+    end
 end
 
 --#endregion
@@ -356,3 +422,8 @@ function getMapRecords(songName, difficulty)
 end
 
 --#endregion
+
+function replaceTimer(timer, ...)
+    timer:remove()
+    return tmr.new(...)
+end

@@ -203,6 +203,7 @@ function updateTutorialSelect()
                     music:stop()
                 end
                 stopMenuMusic()
+                tutorial = true
                 local tutorialMusicFile = ("tutorial/"..menuItems[menuSelectionRounded])
                 setUpSong(bpm, bpmChanges, beatOffset, tutorialMusicFile, songTablePath)
                 tutorialStarting = false
@@ -210,7 +211,6 @@ function updateTutorialSelect()
                 pd.datastore.write(settings, "settings")
                 resetSongSelectAnim()
                 init = false
-                tutorial = true
                 if menuItemNames[menuSelectionRounded] == comboTutorialName then comboTutorial = true end
                 setGameMenuItems(true)
                 return "song"
