@@ -9,6 +9,7 @@ playdate.display.setRefreshRate(50) -- up here so image caches render right
 
 -- these should be loaded first
 import "common"
+import "ui"
 import "settings"
 import "stats"
 

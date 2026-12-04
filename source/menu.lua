@@ -27,28 +27,52 @@ local menuItemNames <const> = {
     --"Level Editor",
     "Discord"
 }
+local menuIcons <const> = {
+    tutorialSelect = gfx.image.new("sprites/tutorialSelect.pdi"),
+    songSelect = gfx.image.new("sprites/songSelect.pdi"),
+    settings = gfx.image.new("sprites/settings.pdi"),
+    stats = gfx.image.new("sprites/stats.pdi"),
+    discord = gfx.image.new("sprites/discord.pdi"),
+}
 
 -- Define vars
 local init = false
 
-local menuSelection = 2
-if not settings.tutorialPlayed then
-    menuSelection = 1
-end
-local menuSelectionRounded = menuSelection
-local oldSelection = menuSelection
-
 local toTitle = false
 local leavingMenu = false
 local fadeBlack = 1
-local fadeWhite = 1
 
-local wheelRadius = 50
-local wheelRadiusTimer = tmr.new(0, wheelRadius, wheelRadius)
-local wheelY = 450
-local wheelYTimer = tmr.new(0, wheelY, wheelY)
+local wheel = MainMenuSelector(#menuItems)
+local iconX, iconY, textX, textY, textFont, textWidth, textHeight
+local padding <const> = 3
+wheel.itemDrawFunc = function (i, x, y)
+    -- draw icon
+    iconX, iconY = pointToTwos(x, y)
+    menuIcons[menuItems[i]]:drawCentered(iconX, iconY)
 
-local sheenTimer = tmr.new(0, 600, 600)
+    -- draw menu item names
+    textX, textY = pointFromCircle(wheel.x, wheel.y, wheel.radius-64, wheel:getItemPos(i))
+    if #menuItemNames[i] > 12 then
+        textFont = fontFamilies.orbeatsSmall
+    else
+        textFont = fontFamilies.orbeatsSans
+    end
+    textWidth, textHeight = gfx.getTextSize(menuItemNames[i], textFont)
+    textX -= textWidth*0.5
+    textY -= textHeight*0.5
+    gfx.setColor(gfx.kColorWhite)
+    gfx.fillRoundRect(textX-padding, textY-padding, textWidth+padding*2, textHeight+padding*2, 2)
+    gfx.drawText(menuItemNames[i], textX, textY, textFont)
+end
+wheel.x = screenCenterX
+wheel.y = 450
+local wheelYTimer = tmr.new(0, wheel.y, wheel.y)
+wheel.radius = 50
+local wheelRadiusTimer = tmr.new(0, wheel.radius, wheel.radius)
+wheel:setSelection(2)
+if not settings.tutorialPlayed then wheel:setSelection(1) end
+
+local sheen = Sheen()
 local inputXTimer = tmr.new(0, 0, 0)
 local drawInputPrompts = true
 local promptTimer = tmr.new(0, 0, 0)
@@ -56,13 +80,12 @@ local startHideAnimation = true
 
 
 
-local function resetAnim()
-    wheelY = 450
-    wheelYTimer = replaceTimer(wheelYTimer, 500, wheelY, screenHeight, ease.outBack)
-    wheelRadius = 50
-    wheelRadiusTimer = replaceTimer(wheelRadiusTimer, 500, wheelRadius, 150, ease.outBack)
-    sheenTimer = replaceTimer(sheenTimer, 20000, 600, -200)
-    sheenTimer.repeats = true
+local function startAnim()
+    wheel.y = 450
+    wheelYTimer = replaceTimer(wheelYTimer, 500, wheel.y, screenHeight, ease.outBack)
+    wheel.radius = 50
+    wheelRadiusTimer = replaceTimer(wheelRadiusTimer, 500, wheel.radius, 150, ease.outBack)
+    sheen:start()
     inputXTimer = replaceTimer(inputXTimer, animationTime, -0.1, 1, ease.outBack)
     startHideAnimation = true
 end
@@ -71,7 +94,7 @@ function updateMainMenu()
     
     -- initialize animations
     if not init then
-        resetAnim()
+        startAnim()
         init = true
     end
 
@@ -83,12 +106,12 @@ function updateMainMenu()
     if downPressed or bPressed then
         if leavingMenu then
             leavingMenu = false
-            wheelRadiusTimer = replaceTimer(wheelRadiusTimer, animationTime, wheelRadius, 150, ease.outCubic)
+            wheelRadiusTimer = replaceTimer(wheelRadiusTimer, animationTime, wheel.radius, 150, ease.outCubic)
             sfx.mid:play()
         else
             toTitle = true
-            wheelRadiusTimer = replaceTimer(wheelRadiusTimer, animationTime, wheelRadius, 50, ease.outCubic)
-            wheelYTimer = replaceTimer(wheelYTimer, 500, wheelY, 450, ease.outCubic)
+            wheelRadiusTimer = replaceTimer(wheelRadiusTimer, animationTime, wheel.radius, 50, ease.outCubic)
+            wheelYTimer = replaceTimer(wheelYTimer, 500, wheel.y, 450, ease.outCubic)
             sfx.low:play()
         end
     end
@@ -96,38 +119,18 @@ function updateMainMenu()
     if upPressed or aPressed then
         if toTitle then
             toTitle = false
-            wheelRadiusTimer = replaceTimer(wheelRadiusTimer, animationTime, wheelRadius, 150, ease.outCubic)
-            wheelYTimer = replaceTimer(wheelYTimer, 500, wheelY, screenHeight, ease.outBack)
+            wheelRadiusTimer = replaceTimer(wheelRadiusTimer, animationTime, wheel.radius, 150, ease.outCubic)
+            wheelYTimer = replaceTimer(wheelYTimer, 500, wheel.y, screenHeight, ease.outBack)
             sfx.mid:play()
         else
             leavingMenu = true
-            wheelRadiusTimer = replaceTimer(wheelRadiusTimer, animationTime, wheelRadius, 300, ease.outCubic)
+            wheelRadiusTimer = replaceTimer(wheelRadiusTimer, animationTime, wheel.radius, 300, ease.outCubic)
             sfx.play:play()
         end
     end
-    -- check selection inputs
-    if leftPressed then
-        menuSelection = round(menuSelection)-0.51
-    end
-    if rightPressed then
-        menuSelection = round(menuSelection)+0.51
-    end
-    menuSelection += crankChange/90
-    -- loop selection
-    if menuSelection > #menuItems+0.5 then
-        menuSelection -= #menuItems
-    elseif menuSelection < 0.5 then
-        menuSelection += #menuItems
-    end
-    -- round selection
-    if math.abs(crankChange) < 0.5 then
-        menuSelection = closeDistance(menuSelection, math.min(#menuItems, math.max(1, round(menuSelection))), 0.3)
-    end
-    menuSelectionRounded = round(menuSelection)
-    if oldSelection ~= menuSelectionRounded then
-        sfx.switch:play()
-        oldSelection = menuSelectionRounded
-    end
+    
+    -- update the rotary selector
+    wheel:update()
 
     -- set up timers for input prompts when recieving inputs
     if leftHeld or rightHeld or upHeld or downHeld or math.abs(crankChange) > 0.5 then
@@ -146,29 +149,23 @@ function updateMainMenu()
         end
     end
 
-    if toTitle then
-        -- go back to the title screen
-        if fadeBlack > 0 then
-            fadeBlack -= 0.1
-        else
-            toTitle = false
-            init = false
-            return "title"
-        end
-
-    elseif leavingMenu then
-        -- go to destination
+    if toTitle or leavingMenu then
         if fadeBlack > 0 then
             fadeBlack -= 0.1
         else
             leavingMenu = false
             init = false
-            if menuItems[menuSelectionRounded] == "songSelect" then setSongSelectMenuItems() end
-            return menuItems[menuSelectionRounded]
+            sheen:stop()
+
+            if toTitle then
+                toTitle = false
+                return "title"
+            end
+
+            return menuItems[wheel.selectionRounded]
         end
     else
         fadeBlack = 1
-        fadeWhite = 1
     end
 
     return "menu"
@@ -176,60 +173,24 @@ end
 
 
 function drawMainMenu()
-    -- draw background
-    gfx.setColor(gfx.kColorBlack)
-    gfx.fillRect(0, 0, screenWidth, screenHeight)
 
     -- draw background sheen
-    local sheenX = sheenTimer.value
-    gfx.setColor(gfx.kColorWhite)
-    gfx.setDitherPattern(0.5)
-    gfx.setLineWidth(250)
-    gfx.drawLine(sheenX, screenHeight+50, sheenX+30, -50)
+    sheen:draw()
 
     -- draw wheel
-    wheelY = wheelYTimer.value
-    wheelRadius = wheelRadiusTimer.value
+    wheel.y = wheelYTimer.value
+    wheel.radius = wheelRadiusTimer.value
     gfx.setPattern(wheelDither)
-    gfx.fillCircleAtPoint(screenCenterX, wheelY, wheelRadius)
+    gfx.fillCircleAtPoint(screenCenterX, wheel.y, wheel.radius)
     gfx.setColor(gfx.kColorWhite)
     gfx.setLineWidth(5)
-    gfx.drawCircleAtPoint(screenCenterX, wheelY, wheelRadius)
+    gfx.drawCircleAtPoint(screenCenterX, wheel.y, wheel.radius)
 
-    -- draw menu item icons
-    for i=1,#menuItems do
-        local itemArtFilePath = "sprites/"..menuItems[i]..".pdi"
-
-        local itemPos = -(menuSelection-i)*(360/#menuItems)
-
-        local itemX, itemY = pointFromCirclePosition(screenCenterX, wheelY, wheelRadius, itemPos-90)
-        itemX -= 32 -- centering
-        itemY -= 32
-        -- round the position to the nearest even number so dither doesn't kill anyone
-        itemX, itemY = pointToTwos(itemX, itemY)
-        
-        getImage(itemArtFilePath):draw(itemX, itemY)
-
-        -- draw menu item names
-        local textWidth, textHeight = gfx.getTextSize(menuItemNames[i], fontFamilies.orbeatsSans)
-        local textX, textY = pointFromCirclePosition(screenCenterX, wheelY, wheelRadius-64, itemPos-90)
-        textX -= textWidth*0.5
-        textY -= textHeight*0.5
-        local padding = 3
-        if textWidth > 100 then
-            local textWidth, textHeight = gfx.getTextSize(menuItemNames[i], fontFamilies.orbeatsSmall)
-            gfx.setColor(gfx.kColorWhite)
-            gfx.fillRoundRect(textX-padding, textY-padding, textWidth+padding*2, textHeight+padding*2, 2)
-            gfx.drawText(menuItemNames[i], textX, textY, fontFamilies.orbeatsSmall)
-        else
-            gfx.setColor(gfx.kColorWhite)
-            gfx.fillRoundRect(textX-padding, textY-padding, textWidth+padding*2, textHeight+padding*2, 2)
-            gfx.drawText(menuItemNames[i], textX, textY, fontFamilies.orbeatsSans)
-        end
-    end
+    -- draw the rotary selector items
+    wheel:draw()
 
     -- draw the pointer
-    local pointerY = wheelYTimer.value-(wheelRadiusTimer.value*1.35)
+    local pointerY = wheel.y-(wheel.radius*1.35)
     pointerImage:draw(screenCenterX-7, pointerY) 
 
     
@@ -286,11 +247,6 @@ function drawMainMenu()
     if fadeBlack ~= 1 then
         gfx.setColor(gfx.kColorBlack)
         gfx.setDitherPattern(fadeBlack)
-        gfx.fillRect(0, 0, screenWidth, screenHeight)
-    end
-    if fadeWhite ~= 1 then
-        gfx.setColor(gfx.kColorWhite)
-        gfx.setDitherPattern(fadeWhite)
         gfx.fillRect(0, 0, screenWidth, screenHeight)
     end
 end

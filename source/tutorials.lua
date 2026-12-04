@@ -64,21 +64,39 @@ local init = false
 
 local tutorialStarting = false
 
-local menuSelection = 1
-local menuSelectionRounded = menuSelection
-local oldSelection = menuSelection
+local ring = TutorialSelector(#menuItems)
+local textWidth, textHeight, textX, textY
+local padding <const> = 3
+ring.beforeDrawFunc = function ()
+    gfx.setLineWidth(1)
+end
+ring.itemDrawFunc = function (i, x, y)
+    -- draw menu item names
+    textWidth, textHeight = gfx.getTextSize(menuItemNames[i], fontFamilies.orbeatsSans)
+    textX = x-textWidth*0.5
+    textY = y-textHeight*0.5
+    gfx.setColor(gfx.kColorWhite)
+    gfx.fillRoundRect(textX-padding, textY-padding, textWidth+padding*2, textHeight+padding*2, 2)
+    gfx.setColor(gfx.kColorBlack)
+    gfx.drawRoundRect(textX-padding, textY-padding, textWidth+padding*2, textHeight+padding*2, 2)
+    gfx.drawText(menuItemNames[i], textX, textY, fontFamilies.orbeatsSans)
+    -- draw the pointer on the current selection
+    if i == ring.selectionRounded then
+        pointerImage:draw(textX, textY-17-padding*2)
+    end
+end
+ring.radius = 100
+ring.yRadius = 50
+ring.x = screenWidth
+ring.y = 450
+local ringYRadiusTimer = tmr.new(0, ring.yRadius)
+local ringYTimer = tmr.new(0, ring.y)
 
 local leavingMenu = false
 local fadeBlack = 1
 local fadeWhite = 1
 
-local ringXRadius = 100
-local ringYRadius = 50
-local ringYRadiusTimer = tmr.new(0, ringYRadius, ringYRadius)
-local ringY = 450
-local ringYTimer = tmr.new(0, ringY, ringY)
-
-local sheenTimer = tmr.new(0, 600, 600)
+local sheen = Sheen()
 
 local inputXTimer = tmr.new(0, 0, 0)
 local drawInputPrompts = true
@@ -89,13 +107,12 @@ local floating = 0
 
 
 
-local function resetAnim()
-    ringY = 450
-    ringYTimer = replaceTimer(ringYTimer, 500, ringY, screenHeight, ease.outBack)
-    ringYRadius = 50
-    ringYRadiusTimer = replaceTimer(ringYRadiusTimer, 500, ringYRadius, 150, ease.outBack)
-    sheenTimer = replaceTimer(sheenTimer, 20000, 600, -200)
-    sheenTimer.repeats = true
+local function startAnim()
+    ring.y = 450
+    ringYTimer = replaceTimer(ringYTimer, 500, ring.y, screenHeight, ease.outBack)
+    ring.yRadius = 50
+    ringYRadiusTimer = replaceTimer(ringYRadiusTimer, 500, ring.yRadius, 150, ease.outBack)
+    sheen:start()
     inputXTimer = replaceTimer(inputXTimer, animationTime, -0.1, 1, ease.outBack)
     startHideAnimation = true
 end
@@ -104,7 +121,7 @@ function updateTutorialSelect()
     
     -- initialize animations
     if not init then
-        resetAnim()
+        startAnim()
         init = true
     end
 
@@ -120,12 +137,12 @@ function updateTutorialSelect()
     if downPressed or bPressed then
         if tutorialStarting then
             tutorialStarting = false
-            ringYRadiusTimer = replaceTimer(ringYRadiusTimer, animationTime, ringYRadius, 150, ease.outCubic)
+            ringYRadiusTimer = replaceTimer(ringYRadiusTimer, animationTime, ring.yRadius, 150, ease.outCubic)
             sfx.mid:play()
         else
             leavingMenu = true
-            ringYRadiusTimer = replaceTimer(ringYRadiusTimer, animationTime, ringYRadius, 50, ease.outCubic)
-            ringYTimer = replaceTimer(ringYTimer, 500, ringY, 450, ease.outCubic)
+            ringYRadiusTimer = replaceTimer(ringYRadiusTimer, animationTime, ring.yRadius, 50, ease.outCubic)
+            ringYTimer = replaceTimer(ringYTimer, 500, ring.y, 450, ease.outCubic)
             sfx.low:play()
         end
     end
@@ -133,38 +150,18 @@ function updateTutorialSelect()
     if upPressed or aPressed then
         if leavingMenu then
             leavingMenu = false
-            ringYRadiusTimer = replaceTimer(ringYRadiusTimer, animationTime, ringYRadius, 150, ease.outCubic)
-            ringYTimer = replaceTimer(ringYTimer, 500, ringY, screenHeight, ease.outBack)
+            ringYRadiusTimer = replaceTimer(ringYRadiusTimer, animationTime, ring.yRadius, 150, ease.outCubic)
+            ringYTimer = replaceTimer(ringYTimer, 500, ring.y, screenHeight, ease.outBack)
             sfx.mid:play()
         else
             tutorialStarting = true
-            ringYRadiusTimer = replaceTimer(ringYRadiusTimer, animationTime, ringYRadius, 300, ease.outCubic)
+            ringYRadiusTimer = replaceTimer(ringYRadiusTimer, animationTime, ring.yRadius, 300, ease.outCubic)
             sfx.play:play()
         end
     end
-    -- check selection inputs
-    if rightPressed then
-        menuSelection = round(menuSelection)-0.51
-    end
-    if leftPressed then
-        menuSelection = round(menuSelection)+0.51
-    end
-    menuSelection -= crankChange/90
-    -- loop selection
-    if menuSelection > #menuItems+0.5 then
-        menuSelection -= #menuItems
-    elseif menuSelection < 0.5 then
-        menuSelection += #menuItems
-    end
-    -- round selection
-    if math.abs(crankChange) < 0.5 then
-        menuSelection = closeDistance(menuSelection, math.min(#menuItems, math.max(1, round(menuSelection))), 0.3)
-    end
-    menuSelectionRounded = round(menuSelection)
-    if oldSelection ~= menuSelectionRounded then
-        sfx.switch:play()
-        oldSelection = menuSelectionRounded
-    end
+    
+    -- update the selector
+    ring:update()
 
     -- set up timers for input prompts when recieving inputs
     if leftHeld or rightHeld or upHeld or downHeld or math.abs(crankChange) > 0.5 then
@@ -186,7 +183,7 @@ function updateTutorialSelect()
     -- check for leaving the menu
     if tutorialStarting then
         -- get the map file path
-        local songTablePath = "tutorial/"..menuItems[menuSelectionRounded]..".json"
+        local songTablePath = "tutorial/"..menuItems[ring.selectionRounded]..".json"
         -- check if the map exists, do nothing if not
         if not pd.file.exists(songTablePath) then
             songStarting = false
@@ -204,14 +201,13 @@ function updateTutorialSelect()
                 end
                 stopMenuMusic()
                 tutorial = true
-                local tutorialMusicFile = ("tutorial/"..menuItems[menuSelectionRounded])
+                local tutorialMusicFile = ("tutorial/"..menuItems[ring.selectionRounded])
                 setUpSong(bpm, bpmChanges, beatOffset, tutorialMusicFile, songTablePath)
                 tutorialStarting = false
                 settings.tutorialPlayed = true
                 pd.datastore.write(settings, "settings")
-                resetSongSelectAnim()
                 init = false
-                if menuItemNames[menuSelectionRounded] == comboTutorialName then comboTutorial = true end
+                if menuItemNames[ring.selectionRounded] == comboTutorialName then comboTutorial = true end
                 setGameMenuItems(true)
                 return "song"
             end
@@ -233,88 +229,56 @@ function updateTutorialSelect()
     return "tutorialSelect"
 end
 
-local sheenX
 local yScale, ringSize
 local iconFloat, iconX, iconY
-local itemPos
-local textWidth, textHeight
-local textX, textY
-local padding <const> = 3
 local inputX
 function drawTutorialSelect()
-    -- draw background
-    gfx.setColor(gfx.kColorBlack)
-    gfx.fillRect(0, 0, screenWidth, screenHeight)
 
     -- draw background sheen
-    sheenX = sheenTimer.value
-    gfx.setColor(gfx.kColorWhite)
-    gfx.setDitherPattern(0.5)
-    gfx.setLineWidth(250)
-    gfx.drawLine(sheenX, screenHeight+50, sheenX+30, -50)
-
+    sheen:draw()
 
     --draw planet
+    ring.y = ringYTimer.value
+    ring.yRadius = ringYRadiusTimer.value
+    ring.radius = ring.yRadius*2
     gfx.setPattern(planetDither)
-    gfx.fillCircleAtPoint(screenWidth, ringY, ringYRadius)
+    gfx.fillCircleAtPoint(ring.x, ring.y, ring.yRadius)
     gfx.setColor(gfx.kColorWhite)
     gfx.setLineWidth(5)
-    gfx.drawCircleAtPoint(screenWidth, ringY, ringYRadius)
+    gfx.drawCircleAtPoint(ring.x, ring.y, ring.yRadius)
 
     -- draw ring
-    ringY = ringYTimer.value
-    ringYRadius = ringYRadiusTimer.value
-    ringXRadius = ringYRadius*2
     gfx.setPattern(ringDither)
     yScale = 0.7
     ringSize = 30
     gfx.setLineWidth(6)
-    gfx.drawEllipseInRect(screenWidth-ringXRadius-ringSize, ringY-ringYRadius-ringSize*yScale, (ringXRadius+ringSize)*2, (ringYRadius+ringSize*yScale)*2)
+    gfx.drawEllipseInRect(ring.x-ring.radius-ringSize, ring.y-ring.yRadius-ringSize*yScale, (ring.radius+ringSize)*2, (ring.yRadius+ringSize*yScale)*2)
     ringSize = 20
     gfx.setLineWidth(2)
-    gfx.drawEllipseInRect(screenWidth-ringXRadius-ringSize, ringY-ringYRadius-ringSize*yScale, (ringXRadius+ringSize)*2, (ringYRadius+ringSize*yScale)*2)
+    gfx.drawEllipseInRect(ring.x-ring.radius-ringSize, ring.y-ring.yRadius-ringSize*yScale, (ring.radius+ringSize)*2, (ring.yRadius+ringSize*yScale)*2)
     ringSize = 10
     gfx.setLineWidth(10)
-    gfx.drawEllipseInRect(screenWidth-ringXRadius-ringSize, ringY-ringYRadius-ringSize*yScale, (ringXRadius+ringSize)*2, (ringYRadius+ringSize*yScale)*2)
+    gfx.drawEllipseInRect(ring.x-ring.radius-ringSize, ring.y-ring.yRadius-ringSize*yScale, (ring.radius+ringSize)*2, (ring.yRadius+ringSize*yScale)*2)
     ringSize = -10
     gfx.setLineWidth(14)
-    gfx.drawEllipseInRect(screenWidth-ringXRadius-ringSize, ringY-ringYRadius-ringSize*yScale, (ringXRadius+ringSize)*2, (ringYRadius+ringSize*yScale)*2)
+    gfx.drawEllipseInRect(ring.x-ring.radius-ringSize, ring.y-ring.yRadius-ringSize*yScale, (ring.radius+ringSize)*2, (ring.yRadius+ringSize*yScale)*2)
     ringSize = -25
     gfx.setLineWidth(5)
-    gfx.drawEllipseInRect(screenWidth-ringXRadius-ringSize, ringY-ringYRadius-ringSize*yScale, (ringXRadius+ringSize)*2, (ringYRadius+ringSize*yScale)*2)
+    gfx.drawEllipseInRect(ring.x-ring.radius-ringSize, ring.y-ring.yRadius-ringSize*yScale, (ring.radius+ringSize)*2, (ring.yRadius+ringSize*yScale)*2)
 
     -- draw floating icon
     iconFloat = sin(floating)*8
-    iconX, iconY = pointFromEllipsePosition(screenWidth, ringY, ringXRadius*1.7, ringYRadius*1.7, iconAngle-90)
+    iconX, iconY = pointFromEllipse(ring.x, ring.y, ring.radius*1.7, ring.yRadius*1.7, iconAngle-90)
     iconX -= iconCenterX
     iconY -= iconCenterY
     -- round the movement to 2s so the dither doesn't flicker
-    iconX, iconY = math.floor(iconX*0.5)*2, math.floor(iconY*0.5)*2
+    iconX, iconY = pointToTwos(iconX, iconY)
     tutorialIcon:draw(iconX, iconY+iconFloat)
     -- draw the menu text
     menuText:draw(iconX+80, iconY-15)
 
     -- draw menu item icons
-    gfx.setLineWidth(1)
-    for i=1,#menuItems do
-
-        itemPos = (menuSelection-i)*(135/#menuItems)-30
-
-        -- draw menu item names
-        textWidth, textHeight = gfx.getTextSize(menuItemNames[i], fontFamilies.orbeatsSans)
-        textX, textY = pointFromEllipsePosition(screenWidth, ringY, ringXRadius, ringYRadius, itemPos-90)
-        textX -= textWidth*0.5
-        textY -= textHeight*0.5
-        gfx.setColor(gfx.kColorWhite)
-        gfx.fillRoundRect(textX-padding, textY-padding, textWidth+padding*2, textHeight+padding*2, 2)
-        gfx.setColor(gfx.kColorBlack)
-        gfx.drawRoundRect(textX-padding, textY-padding, textWidth+padding*2, textHeight+padding*2, 2)
-        gfx.drawText(menuItemNames[i], textX, textY, fontFamilies.orbeatsSans)
-        -- draw the pointer on the current selection
-        if i == menuSelectionRounded then
-            pointerImage:draw(textX, textY-17-padding*2)
-        end
-    end
+    ring:draw()
 
     
     -- draw the input prompts

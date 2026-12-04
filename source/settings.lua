@@ -75,6 +75,7 @@ pd.datastore.write(settings, "settings")
 local settingsText = {}
 local textXTimer = tmr.new(0, -100, -100)
 
+
 local settingsOrder = {
     "toggleSfx",
     "sfx",
@@ -122,9 +123,13 @@ local toMenu = false
 local fadeOut = 1
 local init = true
 
-local selection = 1
-local selectionRounded = selection
-local oldSelection = selection
+local column = 1
+local tabSelection = 1
+local tabSelectionRounded = tabSelection
+local oldTabSelection = tabSelectionRounded
+local settingSelection = 1
+local settingSelectionRounded = settingSelection
+local oldSettingSelection = settingSelection
 
 local arcRadiusTimer = tmr.new(0, 0, 0)
 
@@ -179,46 +184,53 @@ function updateSettings()
     
     -- check inputs
     if bPressed then
-        toMenu = true
-        sfx.low:play()
+        if column == 1 then
+            toMenu = true
+            sfx.low:play()
+        else
+            column -= 1
+            sfx.mid:play()
+        end
     end
     if leftPressed or rightPressed or aPressed then
-        if type(settings[settingsOrder[selectionRounded]]) == "boolean" then
-            settings[settingsOrder[selectionRounded]] = not settings[settingsOrder[selectionRounded]]
+        if column == 1 then
+            column += 1
+        elseif type(settings[settingsOrder[settingSelectionRounded]]) == "boolean" then
+            settings[settingsOrder[settingSelectionRounded]] = not settings[settingsOrder[settingSelectionRounded]]
             sfx.tap:play()
-        elseif type(settings[settingsOrder[selectionRounded]]) == "number" then
-            if settingsOrder[selectionRounded] == "notePattern" then
+        elseif type(settings[settingsOrder[settingSelectionRounded]]) == "number" then
+            if settingsOrder[settingSelectionRounded] == "notePattern" then
                 if leftPressed then
-                    settings[settingsOrder[selectionRounded]] -= 1
+                    settings[settingsOrder[settingSelectionRounded]] -= 1
                 else
-                    settings[settingsOrder[selectionRounded]] += 1
+                    settings[settingsOrder[settingSelectionRounded]] += 1
                 end
-                if settings[settingsOrder[selectionRounded]] > #notePatterns then
-                    settings[settingsOrder[selectionRounded]] = 1
-                elseif settings[settingsOrder[selectionRounded]] < 1 then
-                    settings[settingsOrder[selectionRounded]] = #notePatterns
+                if settings[settingsOrder[settingSelectionRounded]] > #notePatterns then
+                    settings[settingsOrder[settingSelectionRounded]] = 1
+                elseif settings[settingsOrder[settingSelectionRounded]] < 1 then
+                    settings[settingsOrder[settingSelectionRounded]] = #notePatterns
                 end
                 sfx.tap:play()
-            elseif settingsOrder[selectionRounded] == "sfx" then
+            elseif settingsOrder[settingSelectionRounded] == "sfx" then
                 if leftPressed then
-                    settings[settingsOrder[selectionRounded]] -= 1
+                    settings[settingsOrder[settingSelectionRounded]] -= 1
                 else
-                    settings[settingsOrder[selectionRounded]] += 1
+                    settings[settingsOrder[settingSelectionRounded]] += 1
                 end
-                if settings[settingsOrder[selectionRounded]] > #sfx.hit then
-                    settings[settingsOrder[selectionRounded]] = 1
-                elseif settings[settingsOrder[selectionRounded]] < 1 then
-                    settings[settingsOrder[selectionRounded]] = #sfx.hit
+                if settings[settingsOrder[settingSelectionRounded]] > #sfx.hit then
+                    settings[settingsOrder[settingSelectionRounded]] = 1
+                elseif settings[settingsOrder[settingSelectionRounded]] < 1 then
+                    settings[settingsOrder[settingSelectionRounded]] = #sfx.hit
                 end
-                sfx.hit[settings[settingsOrder[selectionRounded]]]:play()
+                sfx.hit[settings[settingsOrder[settingSelectionRounded]]]:play()
             end
         else
-            if settingsOrder[selectionRounded] == "resetSave" then
+            if settingsOrder[settingSelectionRounded] == "resetSave" then
                 sfx.tap:play()
                 toMenu = false
                 fadeOut = 1
                 init = true
-                selection = 1
+                settingSelection = 1
                 resetAnim()
                 pd.datastore.write(settings, "settings")
                 return "reset"
@@ -228,18 +240,18 @@ function updateSettings()
         readSettings()
     end
     if downPressed then
-        selection = selectionRounded+1
+        settingSelection = settingSelectionRounded+1
     end
     if upPressed then
-        selection = selectionRounded-1
+        settingSelection = settingSelectionRounded-1
     end
-    selection += crankChange/90
-    selectionRounded = round(selection)
-    if oldSelection ~= selectionRounded then
+    settingSelection += crankChange/90
+    settingSelectionRounded = round(settingSelection)
+    if oldSettingSelection ~= settingSelectionRounded then
         sfx.click:play()
-        oldSelection = selectionRounded
+        oldSettingSelection = settingSelectionRounded
     end
-    selection = math.min(#settingsText, math.max(selection, 1))
+    settingSelection = math.min(#settingsText, math.max(settingSelection, 1))
 
     -- check if we're going back to the menu
     if toMenu then
@@ -249,7 +261,7 @@ function updateSettings()
             toMenu = false
             fadeOut = 1
             init = true
-            selection = 1
+            settingSelection = 1
             resetAnim()
             pd.datastore.write(settings, "settings")
             return "menu"
@@ -281,7 +293,7 @@ function drawSettings()
     gfx.drawCircleAtPoint(arcX, arcY, planetRadius)
 
     -- draw the list of settings
-    drawList(settingsText, selectionRounded, 3, 3+textXTimer.value, 200, 240, 3, fontFamilies.orbeatsSans, true, true)
+    drawList(settingsText, settingSelectionRounded, 3, 3+textXTimer.value, 200, 240, 3, fontFamilies.orbeatsSans, true, true)
 
     -- draw the game version number
     local versionWidth, versionHeight = gfx.getTextSize(pd.metadata.version, fontFamilies.orbeatsSmall)
@@ -331,7 +343,6 @@ function drawSettings()
         gfx.fillRect(0, 0, screenWidth, screenHeight)
     end
 end
-
 
 local function truncateString(string, width, font)
     local stringWidth = gfx.getTextSize(string, font)

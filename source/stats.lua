@@ -173,21 +173,19 @@ end
 local planetRadius <const> = 50
 local moon1Radius <const> = 20
 local moon2Radius <const> = 10
-local orbitWidth <const> = 100
-local orbitHeight <const> = orbitWidth/3
+local orbitXRadius <const> = 50
+local orbitYRadius <const> = orbitXRadius/3
 local orbitRotation <const> = rad(30)
 local moon2Speed <const> = 0.65
-local moon2Mult <const> = 1.25
+local moon2Mult <const> = 1.275
 local moon1X, moon1Y, moon2X, moon2Y
 local radians
 local function drawPlanetAnim(x, y, degrees)
     radians = rad(degrees)
 
     -- Calculate moon position
-    moon1X = x + orbitWidth * cos(radians) * cos(orbitRotation) - orbitHeight * sin(radians) * sin(orbitRotation)
-    moon1Y = y + orbitWidth * cos(radians) * sin(orbitRotation) + orbitHeight * sin(radians) * cos(orbitRotation)
-    moon2X = x + orbitWidth * moon2Mult * cos(radians*moon2Speed) * cos(orbitRotation) - orbitHeight * moon2Mult * sin(radians*moon2Speed) * sin(orbitRotation)
-    moon2Y = y + orbitWidth * moon2Mult * cos(radians*moon2Speed) * sin(orbitRotation) + orbitHeight * moon2Mult * sin(radians*moon2Speed) * cos(orbitRotation)
+    moon1X, moon1Y = pointFromRotatedEllipse(x, y, orbitXRadius, orbitYRadius, orbitRotation, radians, true)
+    moon2X, moon2Y = pointFromRotatedEllipse(x, y, orbitXRadius*moon2Mult, orbitYRadius*moon2Mult, orbitRotation, radians*moon2Speed, true)
 
     -- Draw the second moon if behind the planet
     if math.abs((degrees*moon2Speed)%360) >= 180 then

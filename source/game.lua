@@ -300,16 +300,16 @@ local function flipCursor()
     -- set the trail behind the cursor when you flip
     flipTrail = trailLength
     flipPos = cursorPos
-    trailX, trailY = pointFromCirclePosition(orbitCenterX, orbitCenterY, orbitRadius, flipPos-270)
+    trailX, trailY = pointFromCircle(orbitCenterX, orbitCenterY, orbitRadius, flipPos-270)
     trailRadius = (flipTrail*invertedTrailLength)*cursorRadius
-    tangentStartX, tangentStartY = pointFromCirclePosition(trailX, trailY, trailRadius, flipPos+180)
-    tangentEndX, tangentEndY = pointFromCirclePosition(trailX, trailY, trailRadius, flipPos)
+    tangentStartX, tangentStartY = pointFromCircle(trailX, trailY, trailRadius, flipPos+180)
+    tangentEndX, tangentEndY = pointFromCircle(trailX, trailY, trailRadius, flipPos)
 end
 
 --#region Hit text handling
 local function updateHitTextPos(position)
     if not settings.centerHitText and not tutorial and not settings.autoMode then return end -- escape if not centering the text
-    hitTextX, hitTextY = pointFromCirclePosition(orbitCenterX, orbitCenterY,  20, position+90)
+    hitTextX, hitTextY = pointFromCircle(orbitCenterX, orbitCenterY,  20, position+90)
 end
 
 local function updateHitTextDisplay(hitScore)
@@ -527,7 +527,7 @@ local function checkNoteHit(noteIndex, note, trigger, alwaysPerfect)
     healDamage()
     -- create particles
     if settings.particles then
-        if settings.noCrankMode then cursorX, cursorY = pointFromCirclePosition(orbitCenterX, orbitCenterY, orbitRadius, note.currentPos-90) end
+        if settings.noCrankMode then cursorX, cursorY = pointFromCircle(orbitCenterX, orbitCenterY, orbitRadius, note.currentPos-90) end
         spawnParticles(cursorX, cursorY, note.currentPos, 5)
     end
     
@@ -587,7 +587,7 @@ local function updateLongNote(note, noteIndex)
     if (settings.noCrankMode or isCursorWithinNote(note:getNoteAngles())) and (buttonHeld or settings.autoMode) then
         -- continue hitting note
         if settings.particles then
-            if settings.noCrankMode then cursorX, cursorY = pointFromCirclePosition(orbitCenterX, orbitCenterY, orbitRadius, note.currentPos-90) end
+            if settings.noCrankMode then cursorX, cursorY = pointFromCircle(orbitCenterX, orbitCenterY, orbitRadius, note.currentPos-90) end
             spawnParticles(cursorX, cursorY, note.currentPos, 1)
         end
         -- check if the end has passed the orbit
@@ -1102,7 +1102,7 @@ function updateSong()
         end
 
         -- update cursor x and y based on cursor position
-        cursorX, cursorY = pointFromCirclePosition(orbitCenterX, orbitCenterY, orbitRadius, cursorPos-90)
+        cursorX, cursorY = pointFromCircle(orbitCenterX, orbitCenterY, orbitRadius, cursorPos-90)
     end
     
     -- flip player if up is hit
@@ -1135,7 +1135,6 @@ function updateSong()
                 restoreMods() -- enable your selected mods again
                 return "tutorialSelect"
             else
-                setSongSelectMenuItems()
                 return "songSelect"
             end
         end
@@ -1252,7 +1251,7 @@ function drawSong()
         trailRadius = (flipTrail*invertedTrailLength)*cursorRadius
         gfx.fillCircleAtPoint(trailX, trailY, trailRadius)
         -- draw a triangle pointed where you flipped from
-        pointX, pointY = pointFromCirclePosition(trailX, trailY, -flipTrail, flipPos+90)
+        pointX, pointY = pointFromCircle(trailX, trailY, -flipTrail, flipPos+90)
         gfx.fillTriangle(tangentStartX, tangentStartY, tangentEndX, tangentEndY, pointX, pointY)
 
         flipTrail = mathFloor(flipTrail/1.4)

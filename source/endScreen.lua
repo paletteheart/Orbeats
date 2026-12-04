@@ -48,8 +48,7 @@ tickerTimer.repeats = true
 local tickerText <const> = "To Menu:"..char.up.."/"..char.A.." "..char.div.." Retry:"..char.down.."/"..char.B.." "..char.div.." "
 local tickerTextWidth = gfx.getTextSize(tickerText, fontFamilies.orbeatsSans)
 
-local sheenTimer = tmr.new(0, 600, 600)
-sheenTimer.repeats = true
+local sheen = Sheen()
 
 local fadeOutBlack = 1
 local fadeOutWhite = 1
@@ -59,10 +58,10 @@ local function initEndScreen()
 
     -- set up animations
     completedYTimer = replaceTimer(completedYTimer, animationTime, completedCurrentY, 5, ease.outCubic)
-    tmr.new(500, function()
+    statsXTimer = replaceTimer(statsXTimer, 500, function()
         statsXTimer = replaceTimer(statsXTimer, animationTime, statsCurrentX, 15, ease.outCubic)
     end)
-    tmr.new(1500, function()
+    ratingXTimer = replaceTimer(ratingXTimer, 1500, function()
         ratingXTimer = replaceTimer(ratingXTimer, animationTime, ratingCurrentX, screenWidth-ratingImageWidth-5, ease.outCubic)
     end)
     tmr.new(animationTime, function()
@@ -78,8 +77,7 @@ local function initEndScreen()
         playMenuMusic()
     end
 
-    sheenTimer = replaceTimer(sheenTimer, 20000, 600, -200)
-    sheenTimer.repeats = true
+    sheen:start()
     tickerTimer = replaceTimer(tickerTimer, 7500, 0, tickerTextWidth)
     tickerTimer.repeats = true
 
@@ -212,7 +210,6 @@ function updateEndScreen()
             music:stop()
             initialized = false
             resetAnimationValues()
-            setSongSelectMenuItems()
             return "songSelect"
         end
     end
@@ -222,11 +219,7 @@ end
 function drawEndScreen()
 
     -- draw background sheen
-    local sheenX = sheenTimer.value
-    gfx.setColor(gfx.kColorWhite)
-    gfx.setDitherPattern(0.5)
-    gfx.setLineWidth(250)
-    gfx.drawLine(sheenX, screenHeight+50, sheenX+30, -50)
+    sheen:draw()
 
     -- draw completed text
     completedCurrentY = completedYTimer.value

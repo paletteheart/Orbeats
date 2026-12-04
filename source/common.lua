@@ -10,12 +10,14 @@ local abs <const> = math.abs
 local sin <const> = math.sin
 local cos <const> = math.cos
 local rad <const> = math.rad
+local max <const> = math.max
+local min <const> = math.min
 
 
 --#region Math and Numbers
 
+--#region Circles and Ellipses
 local radians
-
 --- Takes a circle and a number of degrees and returns
 --- coordinates corrosponding to the point at `degrees`
 --- around its circumference.
@@ -23,11 +25,11 @@ local radians
 --- The rightmost side is 0°/360°, and degrees go clockwise.
 ---@param circleX number
 ---@param circleY number
----@param degrees number
 ---@param radius number
+---@param degrees number
 ---@return number x
 ---@return number y
-function pointFromCirclePosition(circleX, circleY, radius, degrees)
+function pointFromCircle(circleX, circleY, radius, degrees)
     radians = rad(degrees)
     return circleX + radius * cos(radians), circleY + radius * sin(radians)
 end
@@ -39,27 +41,164 @@ end
 --- The rightmost side is 0°/360°, and degrees go clockwise.
 ---@param ellipseX number
 ---@param ellipseY number
----@param degrees number
 ---@param xRadius number
 ---@param yRadius number
+---@param degrees number
 ---@return number x
 ---@return number y
-function pointFromEllipsePosition(ellipseX, ellipseY, xRadius, yRadius, degrees)
+function pointFromEllipse(ellipseX, ellipseY, xRadius, yRadius, degrees)
     radians = rad(degrees)
     return ellipseX + xRadius * cos(radians), ellipseY + yRadius * sin(radians)
 end
 
---- Used to snap any point to every other x/y.
+local cphi, sphi, crad, srad, xdiam, ydiam
+--- Takes a rotated ellipse and a number of degrees and
+--- returns coordinates corrosponding to the point at
+--- `degrees` around its circumference.
 --- 
---- This is useful for making sure that images
---- with dithering don't flicker.
----@param x number
----@param y number
----@return integer
----@return integer
-function pointToTwos(x, y)
-    return floor(x*0.5)*2, floor(y*0.5)*2
+--- `ellipsePhi` is the rotation of the ellipse itself
+--- in radians.
+--- 
+--- If `skipRad` is true, `degrees` will instead be
+--- assumed to be radians.
+--- 
+--- The right point of the ellipse is 0°/360°, and
+--- degrees go clockwise.
+---@param ellipseX number
+---@param ellipseY number
+---@param xRadius number
+---@param yRadius number
+---@param ellipsePhi number
+---@param degrees number
+---@param skipRad? boolean
+---@return number x
+---@return number y
+function pointFromRotatedEllipse(ellipseX, ellipseY, xRadius, yRadius, ellipsePhi, degrees, skipRad)
+    radians = degrees
+    if not skipRad then radians = rad(degrees) end
+    crad, srad = cos(radians), sin(radians)
+    cphi, sphi = cos(ellipsePhi), sin(ellipsePhi)
+    xdiam, ydiam = xRadius*2, yRadius*2
+    return  ellipseX + xdiam * crad * cphi - ydiam * srad * sphi,
+            ellipseY + xdiam * crad * sphi + ydiam * srad * cphi
 end
+
+--- Returns the ctheta, stheta, and theta for a given arc
+--- length and number of steps. Length is assumed to be in
+--- degrees unless skipRad is true.
+--- 
+--- **ctheta and stheta should be stored and reused
+--- instead of calculated every frame.**
+---@param steps integer
+---@param length number
+---@param skipRad? boolean
+---@return number ctheta
+---@return number stheta
+---@return number theta
+function getThetas(steps, length, skipRad)
+    local t = length
+    if not skipRad then t = rad(length) end
+    local st = t/steps
+    return cos(st), sin(st), t
+end
+
+local x1, y1 -- the last step's point
+local dx, dy -- The distance from the centerpoint
+local x2, y2 -- The distances of the current step's point from the centerpoint
+--- An optimized function for calling a function at each
+--- step along an arc.
+--- 
+--- `cx`, `cy` is the centerpoint of the ellipse.
+--- 
+--- `px`, `py` is the starting position of the arc. This also defines the radius
+--- of the ellipse. Steps are made clockwise from here.
+--- 
+--- `steps` is the number of steps from the start to the end of the arc.
+--- 
+--- `ctheta` and stheta are precalculated values that should be obtained from
+--- `getThetas`, and should **not** be calculated every frame if possible.
+--- 
+--- `stepCallback` is the function to call at each step. Four numberic arguments
+--- are passed into the callback that define the position of the current step
+--- and the position of the last step.
+--- 
+--- Returns the position of the end of the arc.
+---@param cx number
+---@param cy number
+---@param px number
+---@param py number
+---@param steps integer
+---@param ctheta number
+---@param stheta number
+---@param stepCallback function
+---@return number endX
+---@return number endY
+function stepAcrossArc(cx, cy, px, py, steps, ctheta, stheta, stepCallback)
+    x1, y1 = px, py
+    dx, dy = x1 - cx, y1 - cy
+    for i=steps,1,-1 do
+        x2 = ctheta*dx - stheta*dy
+        y2 = stheta*dx + ctheta*dy
+        stepCallback(x2+cx, y2+cy, x1, y1, i) -- provides the current step's point, then the last step's point, then the current step index
+        dx = x2
+        dy = y2
+        x1 = x2+cx
+        y1 = y2+cy
+    end
+    return x1, y1 --return the arc end's position
+end
+
+local s_xy, s_yx -- aspect ratio-scaled stheta values
+--- An optimized function for calling a function at each
+--- step along an arc of an ellipse.
+--- 
+--- `cx`, `cy` is the centerpoint of the ellipse.
+--- 
+--- `px`, `py` is the starting position of the arc. This also defines the radius
+--- of the ellipse. Steps are made clockwise from here.
+--- 
+--- `rx` and `ry` are the x and y radii of the ellipse. *Note that this function does
+--- not allow for rotated ellipses.*
+--- 
+--- `steps` is the number of steps from the start to the end of the arc.
+--- 
+--- `ctheta` and stheta are precalculated values that should be obtained from
+--- `getThetas`, and should **not** be calculated every frame if possible.
+--- 
+--- `stepCallback` is the function to call at each step. Four numberic arguments
+--- are passed into the callback that define the position of the current step
+--- and the position of the last step.
+--- 
+--- Returns the position of the end of the arc.
+---@param cx number
+---@param cy number
+---@param px number
+---@param py number
+---@param rx number
+---@param ry number
+---@param steps integer
+---@param ctheta number
+---@param stheta number
+---@param stepCallback function
+---@return number endX
+---@return number endY
+function stepAcrossEllipseArc(cx, cy, px, py, rx, ry, steps, ctheta, stheta, stepCallback)
+    x1, y1 = px, py
+    dx, dy = x1 - cx, y1 - cy
+    s_xy = (rx/ry)*stheta
+    s_yx = (ry/rx)*stheta
+    for i=steps,1,-1 do
+        x2 = ctheta*dx - s_xy*dy
+        y2 = s_yx*dx + ctheta*dy
+        stepCallback(x2+cx, y2+cy, x1, y1, i) -- provides the current step's point, then the last step's point, then the current step index
+        dx = x2
+        dy = y2
+        x1 = x2+cx
+        y1 = y2+cy
+    end
+    return x1, y1 --return the arc end's position
+end
+--#endregion
 
 --- Returns a number between currentVal and targetVal. Speed
 --- determines which the returned value is closer to, with 0
@@ -106,6 +245,15 @@ function trunc(number, power)
     return ceil(number*iPower)*power
 end
 
+--- Clamps `x` between `mn` and `mx`.
+---@param x number
+---@param mn number
+---@param mx number
+---@return number
+function clamp(x, mn, mx)
+    return max(mn, min(mx, x))
+end
+
 --- Returns the nearest integer.
 ---@param number number
 ---@return integer
@@ -123,6 +271,18 @@ function round(number)
     else
         return floor(number + 0.5)  -- Round normally for other cases
     end
+end
+
+--- Used to snap any point to every other x/y.
+--- 
+--- This is useful for making sure that images
+--- with dithering don't flicker.
+---@param x number
+---@param y number
+---@return integer
+---@return integer
+function pointToTwos(x, y)
+    return round(x*0.5)*2, round(y*0.5)*2
 end
 
 --#endregion
@@ -202,11 +362,30 @@ pointerImage = gfx.image.new("sprites/pointer")
 
 animationTime = 300
 
-function drawTextCentered(text, x, y, font)
+function drawTextCentered(text, x, y, fontFamily)
     -- draws text centered both horizontally and vertically to the point given
-    local textWidth, textHeight = gfx.getTextSize(text, font)
-    gfx.setFontFamily(font)
+    local textWidth, textHeight = gfx.getTextSize(text, fontFamily)
+    gfx.setFontFamily(fontFamily)
     gfx.drawTextAligned(text, x, y-textHeight*0.5, kTextAlignment.center)
+end
+
+
+local imageCache = {}
+function getImage(path, mapNum)
+    if imageCache[path] == nil then
+        if pd.file.exists(path) then
+            imageCache[path] = gfx.image.new(path)
+        else
+            -- check if we're caching a difficulty map icon
+            if mapNum == nil then
+                imageCache[path] = gfx.image.new("sprites/missingArt")
+            else
+                -- if true, give it the correct icons
+                imageCache[path] = gfx.image.new("sprites/missingMap"..(mapNum%5))
+            end
+        end
+    end
+    return imageCache[path]
 end
 
 --#endregion
@@ -380,8 +559,8 @@ end
 --- Value defaults to 1.
 --- Table defaults to `stats`.
 ---@param stat string
----@param value number
----@param table table
+---@param value? number
+---@param table? table
 ---@return nil
 function incrementStat(stat, value, table)
     if value == nil then value = 1 end
@@ -424,6 +603,7 @@ end
 --#endregion
 
 function replaceTimer(timer, ...)
+    timer:pause()
     timer:remove()
     return tmr.new(...)
 end

@@ -353,14 +353,62 @@ end
 songTable = {}
 local songStarting = false
 local toMenu = false
-local songSelection = 1
-local songSelectionRounded = songSelection
-local mapSelection = 1
-local mapSelectionRounded = 1
-local oldMapSelection = mapSelectionRounded
-local oldSongSelection = songSelectionRounded
 local oldSongSelectionTime = 0
 local playedPreview = false
+local songWheel = SongSelector(#songList)
+songWheel.radius = songBarRadius
+songWheel.x = screenCenterX
+local albumX, albumY
+songWheel.itemDrawFunc = function (i, x, y)
+    albumX = x - albumArtCenter
+    albumY = y - albumArtCenter
+    -- round the position to the nearest even number so dither doesn't kill anyone
+    albumX, albumY = pointToTwos(albumX, albumY)
+    
+    getImage(table.concat({"songs/", currentSongList[i].folder, "/albumArt.pdi"})):draw(albumX, albumY)
+
+    if isSongFavorited(currentSongList[i].folder) then
+        faveIcon:drawCentered(albumX+albumArtSize, albumY)
+    end
+end
+songWheel.selectionChangeFunc = function ()
+    oldSongSelectionTime = 0
+    if music:isPlaying() then
+        music:stop()
+    end
+    setMenuMusicVolume(1,1)
+    playedPreview = false
+    -- plays a click when moving to a new song
+    sfx.click:play()
+end
+local mapWheel = MapSelector(1)
+local mapX, mapY
+local textFont, textWidth, textHeight, textX, textY
+mapWheel.itemDrawFunc = function (i, x, y)
+    -- print(x..", "..y)
+    mapX, mapY = pointToTwos(x, y)
+
+    -- draw difficuty name if on the currently selected difficulty
+    if i == mapWheel.selectionRounded then
+        textFont = fontFamilies.orbeatsSans
+        textWidth, textHeight = gfx.getTextSize(mapList[i], textFont)
+        if textWidth > 100 then
+            textFont = fontFamilies.orbeatsSmall
+            textWidth, textHeight = gfx.getTextSize(mapList[i], textFont)
+        end
+        textX = mapX-textWidth/2
+        textY = mapY-textHeight/2+40
+        gfx.setColor(gfx.kColorWhite)
+        gfx.fillRoundRect(textX-2, textY-2, textWidth+4, textHeight+4, 2)
+        gfx.drawText(mapList[i], textX, textY, textFont)
+    end
+
+    -- draw difficulty icon
+    getImage(table.concat({"songs/", currentSong.folder, currentSong.difficulties[i], ".pdi"}), i):draw(mapX-24, mapY-24)
+end
+mapWheel.radius = songBarRadius+200
+mapWheel.yRadius = songBarRadius
+mapWheel.x = screenCenterX
 local songTablePath
 
 
@@ -385,15 +433,13 @@ local fadeBlack = 1
 local playY = -playTextHeight
 
 local mapDist = mapDistPresets.close
-local mapSelectionOffset = -1000
 
 local startHideAnimation = true
 
 -- Timers
 
 local menuYTimer = tmr.new(0, menuYPresets.reveal, menuYPresets.reveal)
-local sheenTimer = tmr.new(0, 600, 600)
-sheenTimer.repeats = true
+local sheen = Sheen()
 local tickerTimer = tmr.new(0)
 tickerTimer.repeats = true
 local inputTimer = tmr.new(0)
@@ -460,31 +506,12 @@ local function updateScoreMult()
     setScoreMult(mult)
 end
 
-local function resetAnimTimers()
+local function startAnim()
     menuYTimer = replaceTimer(menuYTimer, animationTime, menuYPresets.reveal, menuYPresets.songs, ease.outBack)
     controlsTimer = replaceTimer(controlsTimer, animationTime, 0, 1, ease.outCubic)
-    sheenTimer = replaceTimer(sheenTimer, 20000, 600, -200)
-    sheenTimer.repeats = true
+    sheen:start()
     tickerTimer = replaceTimer(tickerTimer, 7500, 0, tickerTextWidth)
     tickerTimer.repeats = true
-end
-
-local imageCache = {}
-function getImage(path, mapNum)
-    if imageCache[path] == nil then
-        if pd.file.exists(path) then
-            imageCache[path] = gfx.image.new(path)
-        else
-            -- check if we're caching a difficulty map icon
-            if mapNum == nil then
-                imageCache[path] = gfx.image.new("sprites/missingArt")
-            else
-                -- if true, give it the correct icons
-                imageCache[path] = gfx.image.new("sprites/missingMap"..(mapNum%5))
-            end
-        end
-    end
-    return imageCache[path]
 end
 
 -- System Menu Items Functions
@@ -555,18 +582,12 @@ local function addDamageMenuItem()
     end)
 end
 
-
---#endregion
-
---#region Global functionsWhereas recognition of the inherent dignityWhereas recognition of the inherent dignity
-
-function resetSongSelectAnim()
+local function resetAnim()
     init = false
-    sheenTimer = replaceTimer(sheenTimer, 0, 600, 600)
+    sheen:stop()
     menuYTimer = replaceTimer(menuYTimer, 0, menuYPresets.reveal, menuYPresets.reveal)
     controlsTimer = replaceTimer(controlsTimer, 0, 0.0, 0.0)
     selecting = "song"
-    mapSelectionOffset = -1000
     songDataX = -200
     pointerY = pointerYPresets.reveal
     targetPointerY = pointerYPresets.songs
@@ -576,11 +597,15 @@ function resetSongSelectAnim()
     mapDist = mapDistPresets.close
 end
 
+--#endregion
+
+--#region Global functions
+
 function updateSongSelect()
 
     if not init then
         oldSongSelectionTime = 0
-        resetAnimTimers()
+        startAnim()
         init = true
     end
 
@@ -611,7 +636,7 @@ function updateSongSelect()
             drawInputPrompts = false
         else drawInputPrompts = true end
         -- update animations if inputs given
-        if leftHeld or rightHeld or upHeld or downHeld or aHeld or bHeld or abs(crankChange) > 0.5 then
+        if buttonHeld or abs(crankChange) > 0.5 then
             inputTimer = replaceTimer(inputTimer, 4000, function()
                 controlsTimer = replaceTimer(controlsTimer, animationTime, controlsTimer.value, 1.0, ease.outCubic)
                 startHideAnimation = true
@@ -626,51 +651,33 @@ function updateSongSelect()
 
     -- check if we're selecting the song or the map
     if selecting == "song" then
-        -- update the songSelection based on cranking and left/right presses
-        if leftPressed or leftHeldFor > 15 then
-            songSelection = round(songSelection)-0.51
-        end
-        if rightPressed or rightHeldFor > 15 then
-            songSelection = round(songSelection)+0.51
-        end
-        songSelection += crankChange/30
-        -- move the songSelection to the nearest integer if not moving the crank or if past the edge of the list
-        if abs(crankChange) < 0.1 or songSelection > #songList or songSelection < 1 then
-            songSelection = closeDistance(songSelection, min(#songList, max(1, round(songSelection))), 0.3)
-        end
+        if not songWheel.active then songWheel.active = true end
+    else
+        if songWheel.active then songWheel.active = false end
     end
 
-    -- round the songSelection for things that need the exact songSelection
-    songSelectionRounded = min(#songList, max(1, round(songSelection)))
+    songWheel:update()
 
     -- update the current song
     if hasSongs then
         -- update the current song
-        currentSong = currentSongList[songSelectionRounded]
+        currentSong = currentSongList[songWheel.selectionRounded]
         -- get the current list of maps (difficulties)
         mapList = currentSong.difficulties
+        mapWheel:setItemNumber(#mapList)
     end
 
     if selecting == "map" then
-        -- update the mapSelection based on the cranking and left/right presses
-        if leftPressed or leftHeldFor > 15 then
-            mapSelection = round(mapSelection)-0.51
-        end
-        if rightPressed or rightHeldFor > 15 then
-            mapSelection = round(mapSelection)+0.51
-        end
-        mapSelection += crankChange/45
-    end 
-
-    -- move the mapSelection to the nearest integer if not moving the crank or if past the edge of the list
-    if abs(crankChange) < 0.5 or mapSelection > #mapList or mapSelection < 1 or selecting ~= "map" then
-        mapSelection = closeDistance(mapSelection, min(#mapList, max(1, round(mapSelection))), 0.3)
+        mapWheel.active = true
+    else
+        mapWheel.active = false
     end
-    -- round the mapSelection for things that need the exact mapSelection
-    mapSelectionRounded = min(#mapList, max(1, round(mapSelection)))
+
+    mapWheel:update()
+    
     -- update what map (difficulty) is selected
     if hasSongs then
-        currentDifficulty = currentSong.difficulties[mapSelectionRounded]
+        currentDifficulty = currentSong.difficulties[mapWheel.selectionRounded]
     end
     
     local pathTable = {"songs/", currentSong.folder, currentDifficulty, ".json"}
@@ -732,49 +739,31 @@ function updateSongSelect()
         local musicFile = table.concat(fileTable)
         local audioPathTable = {musicFile, ".pda"}
         local audioPath = table.concat(audioPathTable)
-        if songSelectionRounded == oldSongSelection then
+        if songWheel.selectionRounded == songWheel.oldSelection then
             oldSongSelectionTime += 1
-            if oldSongSelectionTime > 15 then
-                if audioFileExists[audioPath] then
-                    -- make the song fade in
-                    if not playedPreview then
-                        music = pd.sound.fileplayer.new()
-                        music:load(musicFile)
-                        music:setVolume(0.01) -- needs to be above 0 for some reason
-                        music:setVolume(1,1,1)
-                        setMenuMusicVolume(0,1)
-                        music:play()
-                        music:setOffset(currentSong.preview)
-                        playedPreview = true
-                    end
-                    -- make the song fade out
-                    if music:getVolume() == 0 then
-                        music:stop()
-                    else
-                        if music:getOffset() >= currentSong.preview+9 and music:getVolume() == 1 then
-                            music:setVolume(0,0,1)
-                            setMenuMusicVolume(1,1)
-                        end
+            if oldSongSelectionTime > 15 and audioFileExists[audioPath] then
+                -- make the song fade in
+                if not playedPreview then
+                    music = pd.sound.fileplayer.new()
+                    music:load(musicFile)
+                    music:setVolume(0.01) -- needs to be above 0 for some reason
+                    music:setVolume(1,1,1)
+                    setMenuMusicVolume(0,1)
+                    music:play()
+                    music:setOffset(currentSong.preview)
+                    playedPreview = true
+                end
+                -- make the song fade out
+                if music:getVolume() == 0 then
+                    music:stop()
+                else
+                    if music:getOffset() >= currentSong.preview+9 and music:getVolume() == 1 then
+                        music:setVolume(0,0,1)
+                        setMenuMusicVolume(1,1)
                     end
                 end
             end
-        else
-            oldSongSelection = songSelectionRounded
-            oldSongSelectionTime = 0
-            if music:isPlaying() then
-                music:stop()
-            end
-            setMenuMusicVolume(1,1)
-            playedPreview = false
-            -- plays a click when moving to a new song
-            sfx.click:play()
         end
-    end
-
-    -- play a tap if rolling over maps
-    if oldMapSelection ~= mapSelectionRounded then
-        sfx.tap:play()
-        oldMapSelection = mapSelectionRounded
     end
     
     if songStarting then
@@ -791,7 +780,7 @@ function updateSongSelect()
             end
             stopMenuMusic()
             setUpSong(bpm, bpmChanges, beatOffset, musicFile, songTablePath)
-            resetSongSelectAnim()
+            resetAnim()
             songStarting = false
 
             setGameMenuItems()
@@ -808,7 +797,7 @@ function updateSongSelect()
         if fadeBlack > 0 then
             fadeBlack -= 0.1
         else
-            resetSongSelectAnim()
+            resetAnim()
             if music:isPlaying() then
                 music:stop()
             end
@@ -826,7 +815,7 @@ function updateSongSelect()
 end
 
 --#region Draw Vars & Consts
-local sheenX, songBarY
+local songBarY
 local pathTable, songPath
 local mapDistDiff, menuDist
 local mapPos, mapX, mapY
@@ -853,11 +842,7 @@ function drawSongSelect()
     menuY = menuYTimer.value
 
     -- draw background sheen
-    sheenX = sheenTimer.value
-    gfx.setColor(gfx.kColorWhite)
-    gfx.setDitherPattern(0.5)
-    gfx.setLineWidth(250)
-    gfx.drawLine(sheenX, screenHeight+50, sheenX+30, -50)
+    sheen:draw()
 
     -- draw the song bar
     songBarY = menuY + screenHeight - songBarH*0.5
@@ -866,45 +851,24 @@ function drawSongSelect()
     end
 
     -- check if there are any songs to display
-    pathTable = {"songs/", currentSong.folder, mapList[mapSelectionRounded], ".json"}
+    pathTable = {"songs/", currentSong.folder, mapList[mapWheel.selectionRounded], ".json"}
     songPath = table.concat(pathTable)
     if hasSongs then
         -- draw the difficulty satellites
         if selecting == "map" or (selecting == "play" and menuY < menuYPresets.play) or (selecting == "song" and menuY > menuYPresets.songs) then
-            
-            -- calculate satellite distance
+            -- -- calculate satellite distance
             mapDistDiff = mapDistPresets.far - mapDistPresets.close
             menuDist = 1-(abs(menuY - menuYPresets.maps)/menuYPresets.maps) -- normalized
             mapDist = mapDistPresets.close + menuDist*mapDistDiff
 
-            mapSelectionOffset = closeDistance(mapSelectionOffset, 0, 0.3)
-            for i=mapSelectionRounded+3,mapSelectionRounded-3,-1 do
-                if i <= #mapList and i >= 1 then
-                    mapPos = (i-mapSelection)*mapDist
-                    mapX, mapY = pointFromEllipsePosition(screenCenterX, menuY-screenCenterY+songBarRadius, songBarRadius+200, songBarRadius, mapPos-90)
-                    -- round the position to the nearest even number so dither doesn't kill anyone
-                    mapX, mapY = pointToTwos(mapX, mapY)
-    
-                    -- draw difficuty name if on the currently selected difficulty
-                    if i == mapSelectionRounded then
-                        textFont = fontFamilies.orbeatsSans
-                        textWidth, textHeight = gfx.getTextSize(mapList[i], textFont)
-                        if textWidth > 100 then
-                            textFont = fontFamilies.orbeatsSmall
-                            textWidth, textHeight = gfx.getTextSize(mapList[i], textFont)
-                        end
-                        textX = mapX-textWidth/2
-                        textY = mapY-textHeight/2+40
-                        gfx.setColor(gfx.kColorWhite)
-                        gfx.fillRoundRect(textX-2, textY-2, textWidth+4, textHeight+4, 2)
-                        gfx.drawText(mapList[i], textX, textY, textFont)
-                    end
-                
-                    -- draw difficulty icon
-                    getImage(table.concat({"songs/", currentSong.folder, currentSong.difficulties[i], ".pdi"}), i):draw(mapX-24, mapY-24)
-                end
-            end
+            mapWheel:setItemSpacing(mapDist)
+            mapWheel.hide = false
+        else
+            mapWheel.hide = true
         end
+        if not mapWheel.hide then mapWheel.y = menuY-screenCenterY+songBarRadius end
+        -- print(mapWheel.y)w
+        mapWheel:draw()
     
         -- draw the song data
         -- draw main data bubble
@@ -946,25 +910,13 @@ function drawSongSelect()
         
     
         -- draw the album art
-        if selecting == "song" or (selecting == "map" and menuY < menuYPresets.maps) then
-            for i=songSelectionRounded+3,songSelectionRounded-3,-1 do
-                if i <= #songList and i >= 1 then
-                    albumPos = -(songSelection-i)*8
-                    
-                    albumX, albumY = pointFromCirclePosition(screenCenterX, songBarY+songBarRadius, songBarRadius, albumPos-90)
-                    albumX -= albumArtCenter
-                    albumY -= albumArtCenter
-                    -- round the position to the nearest even number so dither doesn't kill anyone
-                    albumX, albumY = pointToTwos(albumX, albumY)
-                    
-                    getImage(table.concat({"songs/", currentSongList[i].folder, "/albumArt.pdi"})):draw(albumX, albumY)
-
-                    if isSongFavorited(currentSongList[i].folder) then
-                        faveIcon:drawCentered(albumX+albumArtSize, albumY)
-                    end
-                end
-            end
+        if (selecting == "song" or (selecting == "map" and menuY < menuYPresets.maps)) then
+            if songWheel.hide then songWheel.hide = false end
+        else
+            if not songWheel.hide then songWheel.hide = true end
         end
+        if not songWheel.hide then songWheel.y = songBarY+songBarRadius end
+        songWheel:draw()
     
         -- draw the play text
         playY = menuY-menuYPresets.play + screenCenterY - playTextH*0.5

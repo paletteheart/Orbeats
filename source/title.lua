@@ -218,7 +218,7 @@ function updateTitleScreen()
     end
 
     -- orbit radius toy
-    orbitRadius = min(orbitMaxRadius, max(orbitMinRadius, orbitRadius+(crankChange/5)))
+    orbitRadius = clamp(orbitRadius+(crankChange*0.2), orbitMinRadius, orbitMaxRadius)
 
     if fadeIn < 1 then
         fadeIn += 0.1
