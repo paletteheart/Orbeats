@@ -11,6 +11,7 @@ import "gui/verticalSelector"
 
 -- import "gui/textBubble"
 import "gui/textMarquee"
+import "gui/tipsMarquee"
 -- import "gui/controlsBubble"
 
 import "gui/sheen"

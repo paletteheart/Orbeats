@@ -426,12 +426,16 @@ fontFamilies.odinRounded = gfx.font.newFamily({
 fontFamilies.carbonNumbers = gfx.font.newFamily({
     [gfx.font.kVariantNormal] = "fonts/Carbon Numbers"
 })
+fontFamilies.sinCos = gfx.font.newFamily({
+    [gfx.font.kVariantNormal] = "fonts/sin.cos"
+})
 
 fonts = {}
 fonts.orbeatsSans = gfx.font.new("fonts/Orbeats Sans")
 fonts.orbeatsSmall = gfx.font.new("fonts/Orbeats Small")
 fonts.odinRounded = gfx.font.new("fonts/Odin Rounded PD")
 fonts.carbonNumbers = gfx.font.new("fonts/Carbon Numbers")
+fonts.sinCos = gfx.font.new("fonts/sin.cos")
 --#endregion
 
 function commaFormat(number)
@@ -603,6 +607,8 @@ function setMenuMusicVolume(volume, fade)
         setMusicVolume(menuBgm, volume, fade)
     end
 end
+
+--#endregion
 
 --#endregion
 

@@ -205,7 +205,7 @@ local faveIcon <const> = gfx.image.new("sprites/favoriteIcon")
 local marqueeStateList <const> = {
     play = "Play:"..char.up.."/"..char.A.." "..char.div.." Back:"..char.down.."/"..char.B.." "..char.div.." ",
     confirm = "Confirm:"..char.up.."/"..char.A.." "..char.div.." Back:"..char.down.."/"..char.B.." "..char.div.." ",
-    back = "Back:"..char.down.."/"..char.B.." "..char.div.." Back:"..char.down.."/"..char.B.." "..char.div.." "
+    back = "Back:"..char.down.."/"..char.B.." "..char.div.." "
 }
 
 local leftControls <const> = gfx.imageWithText(char.left.."/"..char.ccw, 400, 400, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSans)

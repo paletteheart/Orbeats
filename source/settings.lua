@@ -154,9 +154,9 @@ local tabOrder <const> = {
     "audio",
 }
 local tabLabels <const> = {
-    visuals = "Visuals",
-    audio = "Audio",
-    system = "General",
+    visuals = gfx.imageWithText("visuals.", screenHeight, screenWidth, gfx.kColorClear, nil, nil, kTextAlignment.center, fonts.sinCos):rotatedImage(90),
+    audio = gfx.imageWithText("audio.", screenHeight, screenWidth, gfx.kColorClear, nil, nil, kTextAlignment.center, fonts.sinCos):rotatedImage(90),
+    system = gfx.imageWithText("general.", screenHeight, screenWidth, gfx.kColorClear, nil, nil, kTextAlignment.center, fonts.sinCos):rotatedImage(90),
 }
 
 local arcX <const> = screenWidth*0.85
@@ -294,6 +294,7 @@ settingsList.quickNav = true
 settingsList.loops = false
 settingsList.active = false
 
+local selectedSetting = settingsOrder[tabOrder[tabs.selectionRounded]][settingsList.selectionRounded]
 
 local arcRadiusTimer = tmr.new(0, 0, 0)
 
@@ -307,9 +308,6 @@ marquee.beforeDrawFunc = function (_width, height)
     gfx.drawLine(0, marquee.y+height+2, screenWidth, marquee.y+height+2)
 end
 marquee:setState(column)
-
-local starsXTimer = tmr.new(0, screenWidth, screenWidth)
-local starsBg = gfx.image.new("sprites/stars")
 
 local inputXTimer = tmr.new(0, 0, 0)
 --#endregion
@@ -338,7 +336,6 @@ local function resetAnim()
     marquee:stop()
     textXTimer = replaceTimer(textXTimer, 0, -100, -100)
     arcRadiusTimer = replaceTimer(arcRadiusTimer, 0, 0, 0)
-    starsXTimer = replaceTimer(starsXTimer, 0, screenWidth, screenWidth)
     inputXTimer = replaceTimer(inputXTimer, 0, 0, 0)
 end
 
@@ -347,11 +344,10 @@ local function startAnim()
     textXTimer = replaceTimer(textXTimer, animationTime, -100, 0, ease.outBack)
     arcRadiusTimer = replaceTimer(arcRadiusTimer, 1000, 0, screenHeight/arcNum)
     arcRadiusTimer.repeats = true
-    starsXTimer = replaceTimer(starsXTimer, 500, screenWidth*1.5, screenWidth/2, ease.outCubic)
     inputXTimer = replaceTimer(inputXTimer, animationTime, 0, 1, ease.outBack)
 end
 
-local selectedSetting, selectedType
+local selectedType
 local tempValue, oldValue
 local settingCrankSensitivity = 1/60
 local function editSetting()
@@ -385,10 +381,6 @@ local function editSetting()
         if numericSetting[selectedSetting].integer then
             tempValue += crankChange*settingCrankSensitivity*numericSetting[selectedSetting].inc
             settings[selectedSetting] = math.floor(tempValue)
-            if oldValue ~= settings[selectedSetting] then
-                oldValue = settings[selectedSetting]
-                playSound(sfx.click)
-            end
         else
             settings[selectedSetting] += crankChange*settingCrankSensitivity*numericSetting[selectedSetting].inc
             if selectedSetting == "musicVolume" then setMenuMusicVolume(1) end -- refresh the music volume with the new global settings
@@ -397,6 +389,15 @@ local function editSetting()
         tempValue = clamp(tempValue, numericSetting[selectedSetting].min, numericSetting[selectedSetting].max)
         settings[selectedSetting] = clamp(settings[selectedSetting], numericSetting[selectedSetting].min, numericSetting[selectedSetting].max)
 
+        
+        if numericSetting[selectedSetting].integer and oldValue ~= settings[selectedSetting] then
+            oldValue = settings[selectedSetting]
+            if selectedSetting == "sfx" then
+                playSound(sfx.hit[settings.sfx])
+            else
+                playSound(sfx.click)
+            end
+        end
     end
 end
 --#endregion
@@ -436,19 +437,25 @@ function updateSettings()
                 settingsList.active = true
                 playSound(sfx.high)
             else
+                selectedSetting = settingsOrder[tabOrder[tabs.selectionRounded]][settingsList.selectionRounded]
                 -- if resetting the save, go to that menu immediately
-                if settingsOrder[tabOrder[tabs.selectionRounded]][settingsList.selectionRounded] == "resetSave" then return "reset" end
+                if selectedSetting == "resetSave" then return "reset" end
                 -- if setting the audio offset, go to that menu immediately
-                if settingsOrder[tabOrder[tabs.selectionRounded]][settingsList.selectionRounded] == "audioOffset" then return "settings" end
+                if selectedSetting == "audioOffset" then return "settings" end
                 -- if changing a bool, do that
-                if type(settings[settingsOrder[tabOrder[tabs.selectionRounded]][settingsList.selectionRounded]]) == "boolean" then
-                    settings[settingsOrder[tabOrder[tabs.selectionRounded]][settingsList.selectionRounded]] = not settings[settingsOrder[tabOrder[tabs.selectionRounded]][settingsList.selectionRounded]]
+                if type(settings[selectedSetting]) == "boolean" then
+                    settings[selectedSetting] = not settings[selectedSetting]
                 else
                     column = "editing"
                     marquee:setState(column)
                     settingsList.active = false
                 end
-                playSound(sfx.click)
+
+                if selectedSetting == "sfx" then
+                    playSound(sfx.hit[settings.sfx])
+                else
+                    playSound(sfx.click)
+                end
             end
         end
     end
@@ -479,11 +486,13 @@ end
 local tabsBgPattern <const> = {0x0, 0x22, 0x0, 0x88, 0x0, 0x22, 0x0, 0x88}
 function drawSettings()
 
-    -- draw the stars background
-    -- starsBg:draw(starsXTimer.value, 0)
-
     -- draw settings column
     settingsList:draw()
+
+    -- draw tab name
+    gfx.setImageDrawMode(gfx.kDrawModeFillWhite)
+    tabLabels[tabOrder[tabs.selectionRounded]]:drawAnchored(264, screenHeight-4, 0.5, 1.0)
+    gfx.setImageDrawMode(gfx.kDrawModeCopy)
 
     -- draw the example Slide note
     local arcRadius

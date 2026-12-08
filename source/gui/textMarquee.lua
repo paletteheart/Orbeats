@@ -3,8 +3,7 @@ local pd <const> = playdate
 local gfx <const> = pd.graphics
 local tmr <const> = pd.timer
 
-local screenWidth <const>, screenHeight <const> = 400, 240
-local screenCenterX <const>, screenCenterY <const> = screenWidth/2, screenHeight/2
+local screenWidth <const> = 400
 
 class("TextMarquee", {timer = tmr.new(0)}).extends()
 
