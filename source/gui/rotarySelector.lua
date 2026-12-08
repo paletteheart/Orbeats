@@ -69,8 +69,6 @@ end
 
 --#region Selector Handling Methods
 function RotarySelector:init(itemNumber)
-    RotarySelector.super.init(self, itemNumber)
-    
     self.yRadius = nil
     self.radius = 100
     self.x = 0
@@ -84,6 +82,8 @@ function RotarySelector:init(itemNumber)
     self.beforeDrawFunc = function (x, y) return end -- is called before drawing any items, good for setting variables or graphics settings before drawing
     self.itemDrawFunc = function (i, x, y) return end -- will have the item's x and y passed as arguments
     self.hide = false -- if true will draw nothing
+
+    RotarySelector.super.init(self, itemNumber)
 
     self:updateThetas()
 end
@@ -144,6 +144,9 @@ local steps, offset
 local startX, startY, startPos
 local isCircle = true
 local index
+local stepFunc = function ()
+    return
+end
 ---Draws the rotary selector. Will set any passed values.
 ---@param x? number
 ---@param y? number
@@ -165,16 +168,16 @@ function RotarySelector:draw(newx, newy, radius, yRadius)
     if self.itemDrawDist ~= nil then
         -- probably don't touch this algorithm lol
         -- to break this down:
-        -- (self.selection-(self.selectionRounded-self.itemDrawDist-1))     returns how many steps before the selection back to start
-        -- -self.dirMult*                                                   inverts the direction of the steps if items are rendered clockwise, so that way they step back from the selection instead of forward
-        -- *self.itemSpacing                                                converts that number of steps to the number of degrees before the selection to start
-        -- +self.selectionDir                                               rotates everything by the selection direction offset
-        -- +(((self.dirMult-1)*-0.5)*180)                                   adds 0 if items are rendered clockwise, and 180 if ccw. This is so that 0° is always the rightmost point of an ellipse, otherwise it's on the left when ccw.
-        startPos = -self.dirMult*(self.selection-(self.selectionRounded-self.itemDrawDist-1))*self.itemSpacing+self.selectionDir+(((self.dirMult-1)*-0.5)*180)
+        -- self.dirMult*(...)                           sets the steps back from the selection if cw, forward is ccw
+        -- -(self.selection-self.selectionRounded)      returns the offset from an integer step
+        -- -self.itemDrawDist-1                         returns the amount of steps from the selection to step back
+        -- (...)*self.itemSpacing                       converts the number of steps+offset to the number of degrees before the selection to start
+        -- +self.selectionDir                           rotates everything by the selection direction offset
+        startPos = self.dirMult*(-(self.selection-self.selectionRounded)-self.itemDrawDist-1)*self.itemSpacing+self.selectionDir
         steps = self.itemDrawDist*2+1
         offset = self.itemDrawDist
     else
-        startPos = -self.dirMult*(self.selection-self.selectionRounded)*self.itemSpacing+self.selectionDir+(((self.dirMult-1)*-0.5)*180)
+        startPos = -(self.selection-self.selectionRounded)*self.itemSpacing+self.selectionDir
         steps = self.itemNumber
         offset = 0
     end
@@ -185,7 +188,8 @@ function RotarySelector:draw(newx, newy, radius, yRadius)
     -- test if we're a circle, and then use the arc stepping function to call all of the item draw functions
     if isCircle then
         startX, startY = pointFromCircle(self.x, self.y, self.radius, startPos)
-        stepAcrossArc(self.x, self.y, startX, startY, steps, self.ctheta, self.stheta, function (x, y, _x, _y, i)
+        if self.clockwise then stepFunc = stepAcrossArc else stepFunc = stepAcrossArcCCW end
+        stepFunc(self.x, self.y, startX, startY, steps, self.ctheta, self.stheta, function (x, y, _x, _y, i)
             index = steps-i+self.selectionRounded-offset
             if self.itemDrawDist == nil then
                 index %= self.itemNumber
@@ -196,9 +200,9 @@ function RotarySelector:draw(newx, newy, radius, yRadius)
         end)
     else
         startX, startY = pointFromEllipse(self.x, self.y, self.radius, self.yRadius, startPos)
-        stepAcrossEllipseArc(self.x, self.y, startX, startY, self.radius, self.yRadius, steps, self.ctheta, self.stheta, function (x, y, _x, _y, i)
+        if self.clockwise then stepFunc = stepAcrossEllipseArc else stepFunc = stepAcrossEllipseArcCCW end
+        stepFunc(self.x, self.y, startX, startY, self.radius, self.yRadius, steps, self.ctheta, self.stheta, function (x, y, _x, _y, i)
             index = steps-i+self.selectionRounded-offset
-            if not self.clockwise then index = i+self.selectionRounded-offset end
             if self.itemDrawDist == nil then
                 index %= self.itemNumber
                 index += 1

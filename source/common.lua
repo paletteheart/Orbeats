@@ -198,7 +198,101 @@ function stepAcrossEllipseArc(cx, cy, px, py, rx, ry, steps, ctheta, stheta, ste
     end
     return x1, y1 --return the arc end's position
 end
+
+--- An optimized function for calling a function at each
+--- counter-clockwise step along an arc.
+--- 
+--- `cx`, `cy` is the centerpoint of the ellipse.
+--- 
+--- `px`, `py` is the starting position of the arc. This also defines the radius
+--- of the ellipse. Steps are made clockwise from here.
+--- 
+--- `steps` is the number of steps from the start to the end of the arc.
+--- 
+--- `ctheta` and stheta are precalculated values that should be obtained from
+--- `getThetas`, and should **not** be calculated every frame if possible.
+--- 
+--- `stepCallback` is the function to call at each step. Four numberic arguments
+--- are passed into the callback that define the position of the current step
+--- and the position of the last step.
+--- 
+--- Returns the position of the end of the arc.
+---@param cx number
+---@param cy number
+---@param px number
+---@param py number
+---@param steps integer
+---@param ctheta number
+---@param stheta number
+---@param stepCallback function
+---@return number endX
+---@return number endY
+function stepAcrossArcCCW(cx, cy, px, py, steps, ctheta, stheta, stepCallback)
+    x1, y1 = px, py
+    dx, dy = x1 - cx, y1 - cy
+    for i=steps,1,-1 do
+        x2 = ctheta*dx + stheta*dy
+        y2 = ctheta*dy - stheta*dx
+        stepCallback(x2+cx, y2+cy, x1, y1, i) -- provides the current step's point, then the last step's point, then the current step index
+        dx = x2
+        dy = y2
+        x1 = x2+cx
+        y1 = y2+cy
+    end
+    return x1, y1 --return the arc end's position
+end
+
+--- An optimized function for calling a function at each
+--- counter-clockwise step along an arc of an ellipse.
+--- 
+--- `cx`, `cy` is the centerpoint of the ellipse.
+--- 
+--- `px`, `py` is the starting position of the arc. This also defines the radius
+--- of the ellipse. Steps are made clockwise from here.
+--- 
+--- `rx` and `ry` are the x and y radii of the ellipse. *Note that this function does
+--- not allow for rotated ellipses.*
+--- 
+--- `steps` is the number of steps from the start to the end of the arc.
+--- 
+--- `ctheta` and stheta are precalculated values that should be obtained from
+--- `getThetas`, and should **not** be calculated every frame if possible.
+--- 
+--- `stepCallback` is the function to call at each step. Four numberic arguments
+--- are passed into the callback that define the position of the current step
+--- and the position of the last step.
+--- 
+--- Returns the position of the end of the arc.
+---@param cx number
+---@param cy number
+---@param px number
+---@param py number
+---@param rx number
+---@param ry number
+---@param steps integer
+---@param ctheta number
+---@param stheta number
+---@param stepCallback function
+---@return number endX
+---@return number endY
+function stepAcrossEllipseArcCCW(cx, cy, px, py, rx, ry, steps, ctheta, stheta, stepCallback)
+    x1, y1 = px, py
+    dx, dy = x1 - cx, y1 - cy
+    s_xy = (rx/ry)*stheta
+    s_yx = (ry/rx)*stheta
+    for i=steps,1,-1 do
+        x2 = ctheta*dx + s_xy*dy
+        y2 = ctheta*dy - s_yx*dx
+        stepCallback(x2+cx, y2+cy, x1, y1, i) -- provides the current step's point, then the last step's point, then the current step index
+        dx = x2
+        dy = y2
+        x1 = x2+cx
+        y1 = y2+cy
+    end
+    return x1, y1 --return the arc end's position
+end
 --#endregion
+
 
 --- Returns a number between currentVal and targetVal. Speed
 --- determines which the returned value is closer to, with 0
