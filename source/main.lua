@@ -38,7 +38,7 @@ local screenHeight <const> = 240
 -- Define variables
 
 local gameState = "title"
-if not settings.skipIntro then gameState = "splash" end
+if settings.intro then gameState = "splash" end
 local oldGameState = gameState
 -- local drawFunction
 

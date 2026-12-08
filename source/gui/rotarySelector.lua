@@ -3,11 +3,9 @@ local pd <const> = playdate
 local gfx <const> = pd.graphics
 
 local abs <const> = math.abs
-local min <const> = math.min
-local max <const> = math.max
 
 
-class('RotarySelector').extends(Object)
+class('RotarySelector').extends(ListSelector)
 
 --#region Variable Handling Methods
 function RotarySelector:getItemArcLength()
@@ -47,16 +45,9 @@ function RotarySelector:setItemSpacing(number)
 end
 
 function RotarySelector:setItemNumber(number)
-    self.itemNumber = number
-    if self.selectionRounded > self.itemNumber then self.selectionRounded = self.itemNumber end
+    RotarySelector.super.setItemNumber(self, number)
     if self.autoSpace then self:updateAutoSpacing() end
     self:updateThetas()
-end
-
-function RotarySelector:setSelection(number)
-    self.selection = number
-    self.selectionRounded = clamp(round(self.selection), 1, self.itemNumber)
-    self.oldSelection = self.selectionRounded
 end
 
 function RotarySelector:getItemPos(index)
@@ -78,15 +69,7 @@ end
 
 --#region Selector Handling Methods
 function RotarySelector:init(itemNumber)
-    self.selection = 1
-    self.selectionRounded = 1
-    self.oldSelection = 1
-    self:setItemNumber(itemNumber)
-    self.crankSensitivity = 1/30 -- number between 0 and 1 that determines how sensitive it is to crank movement
-    self.loops = true -- to loop the selection if you continue past the first/last item
-    self.quickNav = false -- if true, allows you to hold left/right to quickly go through items
-    self.active = true -- if false, will not update based on inputs
-    self.selectionChangeFunc = function () sfx.switch:play() end -- is called when the rounded selection changes
+    RotarySelector.super.init(self, itemNumber)
     
     self.yRadius = nil
     self.radius = 100
@@ -98,7 +81,7 @@ function RotarySelector:init(itemNumber)
     self.itemSpacing = 45 -- the number of degrees between each item if not auto spaced
     self.autoSpace = false -- if true spaces items an equal distance from each other around the ellipse
     self.itemDrawDist = 3 -- if set to an integer, will only draw items up to that number away from the current selection
-    self.beforeDrawFunc = function () return end -- is called before drawing any items, good for setting variables or graphics settings before drawing
+    self.beforeDrawFunc = function (x, y) return end -- is called before drawing any items, good for setting variables or graphics settings before drawing
     self.itemDrawFunc = function (i, x, y) return end -- will have the item's x and y passed as arguments
     self.hide = false -- if true will draw nothing
 
@@ -145,8 +128,8 @@ function RotarySelector:update()
     -- round the selection
     self.selectionRounded = clamp(round(self.selection), 1, self.itemNumber)
 
-    -- move the selection to the nearest integer if not moving the crank or if past the edge of the list
-    if (abs(crankChange) < 0.1 or not self.active) or self.selection > self.itemNumber or self.selection < 1 then
+    -- move the selection to the nearest integer if not moving the crank or inactive, or if past the edge of the list if it doesn't loop
+    if (not self.active or abs(crankChange) < 0.1) or (not self.loops and (self.selection > self.itemNumber or self.selection < 1)) then
         self.selection = closeDistance(self.selection, self.selectionRounded, 0.3)
     end
 
@@ -166,12 +149,12 @@ local index
 ---@param y? number
 ---@param radius? number
 ---@param yRadius? number
-function RotarySelector:draw(x, y, radius, yRadius)
+function RotarySelector:draw(newx, newy, radius, yRadius)
     if self.hide then return end
 
     -- set passed vars
-    if x ~= nil then self.x = x end
-    if y ~= nil then self.y = y end
+    if newx ~= nil then self.x = newx end
+    if newy ~= nil then self.y = newy end
     if radius ~= nil then self.radius = radius end
     if yRadius ~= nil then self.yRadius = yRadius end
 
@@ -197,7 +180,7 @@ function RotarySelector:draw(x, y, radius, yRadius)
     end
 
     -- call the beforeDrawFunc
-    self.beforeDrawFunc()
+    self.beforeDrawFunc(startX, startY)
 
     -- test if we're a circle, and then use the arc stepping function to call all of the item draw functions
     if isCircle then

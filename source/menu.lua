@@ -107,12 +107,12 @@ function updateMainMenu()
         if leavingMenu then
             leavingMenu = false
             wheelRadiusTimer = replaceTimer(wheelRadiusTimer, animationTime, wheel.radius, 150, ease.outCubic)
-            sfx.mid:play()
+            playSound(sfx.mid)
         else
             toTitle = true
             wheelRadiusTimer = replaceTimer(wheelRadiusTimer, animationTime, wheel.radius, 50, ease.outCubic)
             wheelYTimer = replaceTimer(wheelYTimer, 500, wheel.y, 450, ease.outCubic)
-            sfx.low:play()
+            playSound(sfx.low)
         end
     end
     -- check confirm inputs
@@ -121,11 +121,11 @@ function updateMainMenu()
             toTitle = false
             wheelRadiusTimer = replaceTimer(wheelRadiusTimer, animationTime, wheel.radius, 150, ease.outCubic)
             wheelYTimer = replaceTimer(wheelYTimer, 500, wheel.y, screenHeight, ease.outBack)
-            sfx.mid:play()
+            playSound(sfx.mid)
         else
             leavingMenu = true
             wheelRadiusTimer = replaceTimer(wheelRadiusTimer, animationTime, wheel.radius, 300, ease.outCubic)
-            sfx.play:play()
+            playSound(sfx.play)
         end
     end
     
@@ -161,7 +161,7 @@ function updateMainMenu()
                 toTitle = false
                 return "title"
             end
-
+            
             return menuItems[wheel.selectionRounded]
         end
     else

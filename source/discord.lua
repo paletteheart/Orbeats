@@ -56,7 +56,7 @@ function updateDiscordInvite()
     if floating == 1 then floating = 0 end
 
     if aPressed or bPressed or upPressed or downPressed or leftPressed or rightPressed then
-        sfx.low:play()
+        playSound(sfx.low)
         exit = true
     end
 

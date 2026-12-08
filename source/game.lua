@@ -134,23 +134,23 @@ local perfectDistance <const> = 12 -- the distance from the center of a note or 
 local noteCap <const> = 10 -- the max amount of notes that will be updated per frame
 
 -- Combo text cache
-local comboText <const> = gfx.imageWithText("Combo:", 50, 50, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSans)
+local comboText <const> = gfx.imageWithText("Combo:", 50, 50, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSans)
 local comboTextWidth <const>, comboTextHeight <const> = comboText:getSize()
 
 -- Hit text constants
 local hitTextTime <const> = 15
 local hitText <const> = {
-    perfect = gfx.imageWithText("Perfect", 50, 50, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSmall),
-    great = gfx.imageWithText("Great", 50, 50, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSmall),
-    good = gfx.imageWithText("Good", 50, 50, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSmall),
-    ok = gfx.imageWithText("Ok", 50, 50, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSmall),
-    miss = gfx.imageWithText("Miss", 50, 50, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSmall),
-    punc = gfx.imageWithText("!", 50, 50, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSmall),
-    catch = gfx.imageWithText("Catch", 50, 50, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSmall)
+    perfect = gfx.imageWithText("Perfect", 50, 50, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSmall),
+    great = gfx.imageWithText("Great", 50, 50, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSmall),
+    good = gfx.imageWithText("Good", 50, 50, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSmall),
+    ok = gfx.imageWithText("Ok", 50, 50, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSmall),
+    miss = gfx.imageWithText("Miss", 50, 50, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSmall),
+    punc = gfx.imageWithText("!", 50, 50, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSmall),
+    catch = gfx.imageWithText("Catch", 50, 50, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSmall)
 }
 
 -- Tutorial exit text cache
-local exitText <const> = gfx.imageWithText("Press ⊙ to exit.", 100, 50, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSmall)
+local exitText <const> = gfx.imageWithText("Press ⊙ to exit.", 100, 50, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSmall)
 local exitTextW <const> = exitText:getSize()
 
 -- Misc constants
@@ -268,7 +268,7 @@ local function incrementCombo()
 end
 
 local function breakCombo()
-    -- if combo >= minimumCombo and settings.toggleSfx then sfx.combo_break:play() end
+    -- if combo >= minimumCombo and settings.toggleSfx then playSound(sfx.combo_break) end
     combo = 0
 end
 
@@ -537,7 +537,7 @@ local function checkNoteHit(noteIndex, note, trigger, alwaysPerfect)
         incrementCombo()
         -- play sfx
         if settings.toggleSfx then
-            sfx.hit[settings.sfx]:play()
+            playSound(sfx.hit[settings.sfx])
         end
     end
 
@@ -545,6 +545,10 @@ local function checkNoteHit(noteIndex, note, trigger, alwaysPerfect)
 end
 
 local function spawnNote(noteType, spawnBeat, hitBeat, speed, width, position, spin, duration)
+    -- if we're in precise mode, shrink note widths
+    if settings.preciseMode then
+        if width < 360 and width > 10 then width = mathMax(10, width*0.5) end
+    end
     -- test if a note of this type is already in the pool
     local newNote
     for i=#notePool,1,-1 do
@@ -1003,6 +1007,7 @@ end
 local mods <const> = {
     "oneButtonMode",
     "noCrankMode",
+    "preciseMode",
     "autoMode",
     "damageMode",
     "speed",
@@ -1010,6 +1015,7 @@ local mods <const> = {
 local modDefaults <const> = {
     oneButtonMode = false,
     noCrankMode = false,
+    preciseMode = false,
     autoMode = false,
     damageMode = "normal",
     speed = 1.0,
@@ -1064,7 +1070,7 @@ function updateSong()
     -- if seconds since level loaded is 0, begin playing song
     if (timeSinceStart >= 0 and not music:isPlaying()) or songEnded then
         music:setRate(settings.speed)
-        music:play()
+        playMusic(music)
     end
 
     -- update fade in
@@ -1345,7 +1351,7 @@ function setUpSong(bpm, bpmChange, newBeatOffset, musicFilePath, tablePath)
     -- load the music file
     music = pd.sound.fileplayer.new()
     music:load(musicFilePath)
-    music:setVolume(1)
+    setMusicVolume(music,1)
     -- music:setFinishCallback(songOver())
 
     -- reset vars

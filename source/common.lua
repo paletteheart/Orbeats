@@ -279,8 +279,8 @@ end
 --- with dithering don't flicker.
 ---@param x number
 ---@param y number
----@return integer
----@return integer
+---@return integer x2
+---@return integer y2
 function pointToTwos(x, y)
     return round(x*0.5)*2, round(y*0.5)*2
 end
@@ -290,6 +290,8 @@ end
 --#region Strings and Text
 
 --#region Symbols and Strings
+oops = oops
+
 char = {}
 char.A = "Ⓐ"
 char.B = "Ⓑ"
@@ -424,7 +426,48 @@ local function getListOfHitSfx()
     return hitSfx
 end
 sfx.hit = getListOfHitSfx()
+
+--- Plays a sound through the global sfx volume handler.
+---@param samplePlayerAudio _SamplePlayer
+function playSound(samplePlayerAudio)
+    samplePlayerAudio:setVolume(settings.sfxVolume)
+    samplePlayerAudio:play()
+end
 --#endregion
+
+--#region Music
+
+--- Plays music through the global music volume handler.
+---@param filePlayerAudio _FilePlayer
+---@param repeatCount? integer
+function playMusic(filePlayerAudio, repeatCount)
+    filePlayerAudio:setVolume(settings.musicVolume)
+    if repeatCount ~= nil then
+        filePlayerAudio:play(repeatCount)
+    else
+        filePlayerAudio:play()
+    end
+end
+
+--- Sets music volume through the global music volume handler.
+---@param filePlayerAudio _FilePlayer
+---@param volume number
+---@param ... any
+function setMusicVolume(filePlayerAudio, volume, ...)
+    filePlayerAudio:setVolume(volume*settings.musicVolume, volume*settings.musicVolume, ...)
+end
+
+--- Returns the proper volume of music being handled by the
+--- global music volume handler.
+--- 
+--- Music played with `playMusic` will not return the
+--- correct volume if the volume is gotten with the
+--- `getVolume` method.
+---@param filePlayerAudio _FilePlayer
+---@return unknown
+function getMusicVolume(filePlayerAudio)
+    return filePlayerAudio:getVolume()/settings.musicVolume
+end
 
 bgmIntro = pd.sound.fileplayer.new("bgm/intro")
 menuBgm = pd.sound.fileplayer.new("bgm/we are all listening")
@@ -437,13 +480,13 @@ end
 function playMenuMusic()
     if isMenuMusicPlaying() then return end
 
-    bgmIntro:play(1)
+    playMusic(bgmIntro, 1)
     bgmIntro:setFinishCallback(function()
         menuBgm:setOffset(6.741)
-        menuBgm:play(0)
-        menuBgm:setVolume(bgmIntro:getVolume())
+        playMusic(menuBgm, 0)
+        setMusicVolume(menuBgm, getMusicVolume(bgmIntro))
     end)
-    bgmIntro:setVolume(1)
+    setMusicVolume(bgmIntro, 1)
 end
 
 function stopMenuMusic()
@@ -461,9 +504,9 @@ function setMenuMusicVolume(volume, fade)
     if fade == nil then fade = 0 end
 
     if bgmIntro:isPlaying() then
-        bgmIntro:setVolume(volume, volume, fade)
+        setMusicVolume(bgmIntro, volume, fade)
     elseif menuBgm:isPlaying() then
-        menuBgm:setVolume(volume, volume, fade)
+        setMusicVolume(menuBgm, volume, fade)
     end
 end
 

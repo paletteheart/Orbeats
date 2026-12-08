@@ -201,22 +201,25 @@ local difficultyArtSize <const> = 48
 local difficultyArtCenter <const> = difficultyArtSize/2
 local faveIcon <const> = gfx.image.new("sprites/favoriteIcon")
 
-local tickerTextPlay <const> = gfx.imageWithText("Play:"..char.up.."/"..char.A.." "..char.div.." Back:"..char.down.."/"..char.B.." "..char.div.." ", 400, 400, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSans)
-local tickerTextConfirm <const> = gfx.imageWithText("Confirm:"..char.up.."/"..char.A.." "..char.div.." Back:"..char.down.."/"..char.B.." "..char.div.." ", 400, 400, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSans)
-local tickerTextBack <const> = gfx.imageWithText("Back:"..char.down.."/"..char.B.." "..char.div.." Back:"..char.down.."/"..char.B.." "..char.div.." ", 400, 400, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSans)
 
-local leftControls <const> = gfx.imageWithText(char.left.."/"..char.ccw, 400, 400, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSans)
-local rightControls <const> = gfx.imageWithText(char.right.."/"..char.cw, 400, 400, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSans)
-local sortingControls <const> = gfx.imageWithText("Sorting:"..char.menu, 400, 400, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSans)
-local modsControls <const> = gfx.imageWithText("Mods:"..char.menu, 400, 400, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSans)
-local multText <const> = gfx.imageWithText("Score Mult:", 400, 400, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSmall)
+local marqueeStateList <const> = {
+    play = "Play:"..char.up.."/"..char.A.." "..char.div.." Back:"..char.down.."/"..char.B.." "..char.div.." ",
+    confirm = "Confirm:"..char.up.."/"..char.A.." "..char.div.." Back:"..char.down.."/"..char.B.." "..char.div.." ",
+    back = "Back:"..char.down.."/"..char.B.." "..char.div.." Back:"..char.down.."/"..char.B.." "..char.div.." "
+}
+
+local leftControls <const> = gfx.imageWithText(char.left.."/"..char.ccw, 400, 400, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSans)
+local rightControls <const> = gfx.imageWithText(char.right.."/"..char.cw, 400, 400, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSans)
+local sortingControls <const> = gfx.imageWithText("Sorting:"..char.menu, 400, 400, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSans)
+local modsControls <const> = gfx.imageWithText("Mods:"..char.menu, 400, 400, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSans)
+local multText <const> = gfx.imageWithText("Score Mult:", 400, 400, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSmall)
 
 local songDataText <const> = {
-    score = gfx.imageWithText("Best Score:", 100, 100, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSmall),
-    combo = gfx.imageWithText("Best Combo:", 100, 100, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSmall),
-    fc = gfx.imageWithText("Full Combo", 100, 100, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSans),
-    ap = gfx.imageWithText("All Perfect", 100, 100, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSans),
-    rank = gfx.imageWithText("Best Rank:", 100, 100, gfx.kColorClear, nil, "oops", kTextAlignment.left, fonts.orbeatsSmall)
+    score = gfx.imageWithText("Best Score:", 100, 100, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSmall),
+    combo = gfx.imageWithText("Best Combo:", 100, 100, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSmall),
+    fc = gfx.imageWithText("Full Combo", 100, 100, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSans),
+    ap = gfx.imageWithText("All Perfect", 100, 100, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSans),
+    rank = gfx.imageWithText("Best Rank:", 100, 100, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSmall)
 }
 
 local playText <const> = "Let's Go!"
@@ -257,14 +260,18 @@ local modeOptions <const> = {
     "classic",
     "one button",
     "no crank",
+    "small notes",
     "o.b. + n.c.",
+    "o.b. + s.n.",
     "visualizer",
 }
 local modeMult <const> = {
     1.0,
     0.8,
     0.6,
+    1.25,
     0.48,
+    1.0,
     0.0
 }
 local speedOptions <const> = {
@@ -273,9 +280,9 @@ local speedOptions <const> = {
     1.5
 }
 local speedOptionLabels <const> = {
-    "75%",
-    "100%",
-    "150%",
+    "daycore",
+    "normal",
+    "nightcore",
 }
 local speedMult <const> = {
     0.5,
@@ -379,7 +386,7 @@ songWheel.selectionChangeFunc = function ()
     setMenuMusicVolume(1,1)
     playedPreview = false
     -- plays a click when moving to a new song
-    sfx.click:play()
+    playSound(sfx.click)
 end
 local mapWheel = MapSelector(1)
 local mapX, mapY
@@ -409,14 +416,22 @@ end
 mapWheel.radius = songBarRadius+200
 mapWheel.yRadius = songBarRadius
 mapWheel.x = screenCenterX
+mapWheel:setSelection(-270)
 local songTablePath
 
 
 -- Animation variables
 local init = false
 
-local tickerText = tickerTextConfirm
-local tickerTextWidth = tickerText:getSize()
+local marquee = TextMarquee(marqueeStateList, fonts.orbeatsSans)
+marquee.beforeDrawFunc = function (_width, height)
+    gfx.setColor(gfx.kColorWhite)
+    gfx.fillRect(0, marquee.y-2, screenWidth, height+4)
+    gfx.setColor(gfx.kColorBlack)
+    gfx.setLineWidth(2)
+    gfx.drawLine(0, marquee.y+height+2, screenWidth, marquee.y+height+2)
+end
+marquee:setState("back")
 
 local menuY = menuYPresets.reveal
 
@@ -440,8 +455,6 @@ local startHideAnimation = true
 
 local menuYTimer = tmr.new(0, menuYPresets.reveal, menuYPresets.reveal)
 local sheen = Sheen()
-local tickerTimer = tmr.new(0)
-tickerTimer.repeats = true
 local inputTimer = tmr.new(0)
 local controlsTimer = tmr.new(0)
 
@@ -454,12 +467,14 @@ local function getInputMode()
     if settings.autoMode and settings.noCrankMode then return modeOptions[5] end
     -- check if it's one button, no crank, or both
     if settings.oneButtonMode then
-        if settings.noCrankMode then return modeOptions[4] end
+        if settings.noCrankMode then return modeOptions[5] end
+        if settings.preciseMode then return modeOptions[6] end
         return modeOptions[2]
     elseif settings.noCrankMode then return modeOptions[3]
+    elseif settings.preciseMode then return modeOptions[4]
     -- if none of the above, it's classic mode
     else
-        settings.autoMode, settings.noCrankMode, settings.oneButtonMode = false, false, false
+        settings.autoMode, settings.noCrankMode, settings.oneButtonMode, settings.preciseMode = false, false, false, false
         return modeOptions[1]
     end
 end
@@ -510,8 +525,7 @@ local function startAnim()
     menuYTimer = replaceTimer(menuYTimer, animationTime, menuYPresets.reveal, menuYPresets.songs, ease.outBack)
     controlsTimer = replaceTimer(controlsTimer, animationTime, 0, 1, ease.outCubic)
     sheen:start()
-    tickerTimer = replaceTimer(tickerTimer, 7500, 0, tickerTextWidth)
-    tickerTimer.repeats = true
+    marquee:start()
 end
 
 -- System Menu Items Functions
@@ -551,13 +565,17 @@ end
 -- modifier items
 local function addModeMenuItem()
 	return menu:addOptionsMenuItem("Input", modeOptions, getInputMode(), function (option)
-        settings.autoMode, settings.oneButtonMode, settings.noCrankMode = false, false, false
+        settings.autoMode, settings.oneButtonMode, settings.noCrankMode, settings.preciseMode = false, false, false, false
 
-        if option == modeOptions[5] then
+        if option == modeOptions[7] then
             settings.autoMode = true
             settings.noCrankMode = true
-        elseif option == modeOptions[4] then
+        elseif option == modeOptions[6] then
+            settings.oneButtonMode, settings.preciseMode = true, true
+        elseif option == modeOptions[5] then
             settings.oneButtonMode, settings.noCrankMode = true, true
+        elseif option == modeOptions[4] then
+            settings.preciseMode = true
         elseif option == modeOptions[3] then
             settings.noCrankMode = true
         elseif option == modeOptions[2] then
@@ -585,6 +603,7 @@ end
 local function resetAnim()
     init = false
     sheen:stop()
+    mapWheel:setSelection(-270)
     menuYTimer = replaceTimer(menuYTimer, 0, menuYPresets.reveal, menuYPresets.reveal)
     controlsTimer = replaceTimer(controlsTimer, 0, 0.0, 0.0)
     selecting = "song"
@@ -680,30 +699,25 @@ function updateSongSelect()
         currentDifficulty = currentSong.difficulties[mapWheel.selectionRounded]
     end
     
-    local pathTable = {"songs/", currentSong.folder, currentDifficulty, ".json"}
-    songTablePath = table.concat(pathTable)
     if hasSongs then
+        songTablePath = table.concat({"songs/", currentSong.folder, currentDifficulty, ".json"})
         if (upPressed or aPressed) and not songStarting then
             if selecting == "play" then
                 -- check if the map exists, do nothing if not
                 if mapExists[songTablePath] then
                     songStarting = true
-                    sfx.play:play()
+                    playSound(sfx.play)
                 end
             elseif selecting == "map" then
                 songTablePath = "songs/"..currentSong.folder..currentDifficulty..".json"
                 selecting = "play"
-                sfx.high:play()
+                playSound(sfx.high)
                 menuYTimer = replaceTimer(menuYTimer, animationTime, menuY, menuYPresets.play, ease.outBack)
-                tickerText = tickerTextPlay
-                local tth
-                tickerTextWidth, tth = tickerText:getSize()
-                tickerTimer = replaceTimer(tickerTimer, 7500, 0, tickerTextWidth)
-                tickerTimer.repeats = true
+                if not mapExists[songTablePath] then marquee:setState("back") else marquee:setState("play") end
                 targetPointerY = pointerYPresets.play
             elseif selecting == "song" then
                 selecting = "map"
-                sfx.mid:play()
+                playSound(sfx.mid)
                 menuYTimer = replaceTimer(menuYTimer, animationTime, menuY, menuYPresets.maps, ease.outBack)
                 targetPointerY = 80
             end
@@ -713,21 +727,17 @@ function updateSongSelect()
     if (downPressed or bPressed) and not songStarting then
         if selecting == "map" then
             selecting = "song"
-            sfx.low:play()
+            playSound(sfx.low)
             menuYTimer = replaceTimer(menuYTimer, animationTime, menuY, menuYPresets.songs, ease.outBack)
             targetPointerY = pointerYPresets.songs
         elseif selecting == "play" then
             selecting = "map"
             menuYTimer = replaceTimer(menuYTimer, animationTime, menuY, menuYPresets.maps, ease.outBack)
-            sfx.mid:play()
-            tickerText = tickerTextConfirm
-            local tth
-            tickerTextWidth, tth = tickerText:getSize()
-            tickerTimer = replaceTimer(tickerTimer, 7500, 0, tickerTextWidth)
-            tickerTimer.repeats = true
+            playSound(sfx.mid)
+            marquee:setState("confirm")
             targetPointerY = pointerYPresets.maps
         elseif selecting == "song" then
-            sfx.low:play()
+            playSound(sfx.low)
             -- go back to the title
             toMenu = true
         end
@@ -746,19 +756,19 @@ function updateSongSelect()
                 if not playedPreview then
                     music = pd.sound.fileplayer.new()
                     music:load(musicFile)
-                    music:setVolume(0.01) -- needs to be above 0 for some reason
-                    music:setVolume(1,1,1)
+                    setMusicVolume(music,0.01) -- needs to be above 0 for some reason
+                    setMusicVolume(music,1,1)
                     setMenuMusicVolume(0,1)
-                    music:play()
+                    playMusic(music)
                     music:setOffset(currentSong.preview)
                     playedPreview = true
                 end
                 -- make the song fade out
-                if music:getVolume() == 0 then
+                if getMusicVolume(music) == 0 then
                     music:stop()
                 else
-                    if music:getOffset() >= currentSong.preview+9 and music:getVolume() == 1 then
-                        music:setVolume(0,0,1)
+                    if music:getOffset() >= currentSong.preview+9 and getMusicVolume(music) == 1 then
+                        setMusicVolume(music,0,1)
                         setMenuMusicVolume(1,1)
                     end
                 end
@@ -816,13 +826,10 @@ end
 
 --#region Draw Vars & Consts
 local songBarY
-local pathTable, songPath
+local songPath
 local mapDistDiff, menuDist
-local mapPos, mapX, mapY
-local textWidth, textHeight, textX, textY, textFont
 local currentHiScore, currentHiCombo, currentBestRank, currentFCStatus, currentAPStatus
 local bpmTextTable, bpmText, nameBubbleWidth
-local albumPos, albumX, albumY
 local playTextH <const> = 33
 local confirmText, confirmWidth
 local controlsBubbleWidth <const> = 50
@@ -831,8 +838,6 @@ local controlsYDiff <const> = controlsYPresets.hide - controlsYPresets.show
 local controlsY
 local selectYDiff <const> = selectYPresets.show - selectYPresets.hide
 local selectBarY, sortingTextWidth, modsTextWidth
-local tickerX1, tickerX2, tickerX3
-local tickerPadding <const> = 4
 local dataBubbleWidth <const> = 100
 local dataBubbleHeight <const> = 89
 local dataBubbleY <const> = 80
@@ -851,9 +856,8 @@ function drawSongSelect()
     end
 
     -- check if there are any songs to display
-    pathTable = {"songs/", currentSong.folder, mapList[mapWheel.selectionRounded], ".json"}
-    songPath = table.concat(pathTable)
     if hasSongs then
+        songPath = table.concat({"songs/", currentSong.folder, mapList[mapWheel.selectionRounded], ".json"})
         -- draw the difficulty satellites
         if selecting == "map" or (selecting == "play" and menuY < menuYPresets.play) or (selecting == "song" and menuY > menuYPresets.songs) then
             -- -- calculate satellite distance
@@ -867,7 +871,6 @@ function drawSongSelect()
             mapWheel.hide = true
         end
         if not mapWheel.hide then mapWheel.y = menuY-screenCenterY+songBarRadius end
-        -- print(mapWheel.y)w
         mapWheel:draw()
     
         -- draw the song data
@@ -966,7 +969,7 @@ function drawSongSelect()
         end
     end
     
-    -- draw the sorting bubble and controls ticker
+    -- draw the sorting bubble and controls marquee
     if drawInputPrompts then
         selectBarY = selectYPresets.hide + controlsTimer.value*selectYDiff
         sortingTextWidth = sortingControls:getSize()
@@ -981,21 +984,7 @@ function drawSongSelect()
         end
     
         -- draw the up/down controls bar
-        if not mapExists[songPath] and selecting == "play" then
-            tickerText = tickerTextBack
-            tickerTextWidth = tickerText:getSize()
-        end
-        gfx.setColor(gfx.kColorWhite)
-        gfx.fillRect(0, selectBarY, screenWidth, 25)
-        gfx.setColor(gfx.kColorBlack)
-        gfx.setLineWidth(2)
-        gfx.drawLine(0, selectBarY+25, screenWidth, selectBarY+25)
-        tickerX1 = tickerTimer.value
-        tickerX2 = tickerTimer.value-tickerTextWidth
-        tickerX3 = tickerTimer.value+tickerTextWidth
-        tickerText:draw(tickerX1, selectBarY+tickerPadding)
-        tickerText:draw(tickerX2, selectBarY+tickerPadding)
-        tickerText:draw(tickerX3, selectBarY+tickerPadding)
+        marquee:draw(selectBarY+2)
     end
 
     if #songList == 0 then

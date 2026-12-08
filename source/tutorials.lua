@@ -138,12 +138,12 @@ function updateTutorialSelect()
         if tutorialStarting then
             tutorialStarting = false
             ringYRadiusTimer = replaceTimer(ringYRadiusTimer, animationTime, ring.yRadius, 150, ease.outCubic)
-            sfx.mid:play()
+            playSound(sfx.mid)
         else
             leavingMenu = true
             ringYRadiusTimer = replaceTimer(ringYRadiusTimer, animationTime, ring.yRadius, 50, ease.outCubic)
             ringYTimer = replaceTimer(ringYTimer, 500, ring.y, 450, ease.outCubic)
-            sfx.low:play()
+            playSound(sfx.low)
         end
     end
     -- check confirm inputs
@@ -152,11 +152,11 @@ function updateTutorialSelect()
             leavingMenu = false
             ringYRadiusTimer = replaceTimer(ringYRadiusTimer, animationTime, ring.yRadius, 150, ease.outCubic)
             ringYTimer = replaceTimer(ringYTimer, 500, ring.y, screenHeight, ease.outBack)
-            sfx.mid:play()
+            playSound(sfx.mid)
         else
             tutorialStarting = true
             ringYRadiusTimer = replaceTimer(ringYRadiusTimer, animationTime, ring.yRadius, 300, ease.outCubic)
-            sfx.play:play()
+            playSound(sfx.play)
         end
     end
     

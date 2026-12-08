@@ -1,5 +1,5 @@
 
--- Define constants
+--#region Define constants
 local pd = playdate
 local gfx = pd.graphics
 local tmr = pd.timer
@@ -11,19 +11,24 @@ local screenCenterX <const> = screenWidth / 2
 local screenCenterY <const> = screenHeight / 2
 
 local tabIcons <const> = {
-    visual = gfx.image.new("sprites/settingsTab1"),
+    visuals = gfx.image.new("sprites/settingsTab1"),
     audio = gfx.image.new("sprites/settingsTab2"),
     system = gfx.image.new("sprites/settingsTab3"),
 }
+local tabIconW <const>, tabIconH <const> = tabIcons.system:getSize()
+local tabIconCenter <const> = tabIconH*0.5
+
+local checkboxFalse <const> = gfx.image.new("sprites/unchecked")
+local checkboxTrue <const> = gfx.image.new("sprites/checked")
 
 local audioOffsetDefault = 35
 if pd.isSimulator then audioOffsetDefault = 0 end
 local settingDefaults <const> = {
     -- system settings
-    songSorting = "bpm",
-    favoritesFirst = true,
     drawFps = false,
     audioOffset = audioOffsetDefault,
+    intro = true, -- intro splash screens
+    tips = true, -- hide the tips on the title screen
 
     -- visual settings
     particles = true,
@@ -31,36 +36,143 @@ local settingDefaults <const> = {
     drawBg = true,
     drawSplash = true, -- combo splashes
     centerHitText = true,
+    textFX = true,
+    invertFX = true,
+    moveFX = true, -- move orbit fx
 
     -- audio settings
+    musicVolume = 1.0,
+    sfxVolume = 1.0,
     toggleSfx = true,
     sfx = 2,
 
-    -- no option to change yet
-    skipIntro = false, -- intro splash screens
-    hideTips = false, -- hide the tips on the title screen
 
-    drawTextFX = true,
-    toggleInvertFX = true,
-    toggleMoveFX = true, -- move orbit fx
-
-    musicVolume = 1.0,
-    sfxVolume = 1.0,
+    -- song sorting
+    songSorting = "bpm",
+    favoritesFirst = true,
+    favorites = {},
 
     -- mods
     oneButtonMode = false,
     noCrankMode = false,
     autoMode = false,
+    preciseMode = false,
     damageMode = "normal", -- for normal/no fail/no misses
     speed = 1.0,
 
+
     -- misc
     tutorialPlayed = false,
-    favorites = {},
 }
 audioOffsetDefault = nil
 
--- define variables
+local numericSetting <const> = {
+    notePattern = {
+        integer = true,
+        inc = 1,
+        max = #notePatterns,
+        min = 1
+    },
+    sfx = {
+        integer = true,
+        inc = 1,
+        max = #sfx.hit,
+        min = 1
+    },
+    musicVolume = {
+        inc = 0.1,
+        max = 1,
+        min = 0
+    },
+    sfxVolume = {
+        inc = 0.1,
+        max = 1,
+        min = 0
+    },
+}
+
+local settingsOrder <const> = {
+    system = {
+        "drawFps",
+        "intro",
+        "tips",
+        "audioOffset",
+        "resetSave",
+    },
+    visuals = {
+        "notePattern",
+        "centerHitText",
+        "drawSplash",
+        "particles",
+        "drawBg",
+        "textFX",
+        "invertFX",
+        "moveFX",
+    },
+    audio = {
+        "musicVolume",
+        "sfxVolume",
+        "sfx",
+        "toggleSfx",
+    },
+}
+local settingsWidth <const> = 200
+local _width, settingsHeight <const> = gfx.getTextSize("|", fontFamilies.orbeatsSans)
+local getSettingsTextImage = function (str)
+    return gfx.imageWithText(str, settingsWidth-20, settingsHeight, gfx.kColorClear, nil, oops, kTextAlignment.left, fonts.orbeatsSans)
+end
+local settingsLabels <const> = {
+
+    -- system settings
+    drawFps = getSettingsTextImage("Framerate Display"),
+    intro = getSettingsTextImage("Splash Screens"),
+    tips = getSettingsTextImage("Title Screen Tips"),
+    audioOffset = getSettingsTextImage("Change Audio Offset"),
+    resetSave = getSettingsTextImage("Reset Save Data"),
+
+    -- visual settings
+    particles = getSettingsTextImage("Note Particles"),
+    notePattern = getSettingsTextImage("Slide Note Pattern"),
+    drawBg = getSettingsTextImage("Background FX"),
+    drawSplash = getSettingsTextImage("Combo Splash"),
+    centerHitText = getSettingsTextImage("Center Hit Info"),
+    textFX = getSettingsTextImage("Text FX"),
+    invertFX = getSettingsTextImage("Screen Inversions"),
+    moveFX = getSettingsTextImage("Move the Orbit"),
+
+    -- audio settings
+    toggleSfx = getSettingsTextImage("Hit SFX"),
+    sfx = getSettingsTextImage("Hit Sound"),
+    musicVolume = getSettingsTextImage("Music Volume"),
+    sfxVolume = getSettingsTextImage("SFX Volume"),
+
+}
+
+local tabOrder <const> = {
+    "system",
+    "visuals",
+    "audio",
+}
+local tabLabels <const> = {
+    visuals = "Visuals",
+    audio = "Audio",
+    system = "General",
+}
+
+local arcX <const> = screenWidth*0.85
+local arcY <const> = screenHeight
+local planetRadius <const> = 30
+local arcStart <const>, arcEnd <const> = -10, 10
+local arcNum <const> = 4
+
+local marqueeStatelist <const> = {
+    tabs = "Save and exit:"..char.b.."/"..char.left.." "..char.div.." Confirm:"..char.a.."/"..char.right.." "..char.div.." Scroll:"..char.up.."/"..char.ccw.."/"..char.down.."/"..char.cw.." "..char.div.." ",
+    settings = "Back:"..char.b.."/"..char.left.." "..char.div.." Change:"..char.a.."/"..char.right.." "..char.div.." Scroll:"..char.up.."/"..char.ccw.."/"..char.down.."/"..char.cw.." "..char.div.." ",
+    editing = "Confirm:"..char.b.."/"..char.a.." "..char.div.." Increase:"..char.up.."/"..char.right.."/"..char.cw.." "..char.div.." Decrease:"..char.down.."/"..char.left.."/"..char.ccw.." "..char.div.." ",
+}
+--#endregion
+
+--#region Define variables
 settings = pd.datastore.read("settings")
 if settings == nil then
     settings = {}
@@ -75,69 +187,134 @@ pd.datastore.write(settings, "settings")
 local settingsText = {}
 local textXTimer = tmr.new(0, -100, -100)
 
-
-local settingsOrder = {
-    "toggleSfx",
-    "sfx",
-    "particles",
-    "notePattern",
-    "drawBg",
-    "drawSplash",
-    "centerHitText",
-    "drawFps",
-    "oneButtonMode",
-    "resetSave",
-}
-local settingsLabels = {
-    on = "ON",
-    off = "OFF",
-
-    -- system settings
-    drawFps = "Framerate Display",
-    skipIntro = "Skip Splash Screens",
-    hideTips = "Hide Title Screen Tips",
-    resetSave = "Reset Save Data",
-
-    -- visual settings
-    particles = "Note Particles",
-    notePattern = "Slide Note Pattern",
-    drawBg = "Background FX",
-    drawSplash = "Combo Splash",
-    centerHitText = "Center Hit Info",
-    drawTextFX = "Text FX",
-    toggleInvertFX = "Screen Inversions",
-    toggleMoveFX = "Move the Orbit",
-
-    -- audio settings
-    toggleSfx = "Toggle Hit SFX",
-    sfx = "Hit Sound",
-    musicVolume = "Music Volume",
-    sfxVolume = "SFX Volume",
-
-
-    oneButtonMode = "One Button Mode"
-
-}
-
 local toMenu = false
 local fadeOut = 1
 local init = true
 
-local column = 1
-local tabSelection = 1
-local tabSelectionRounded = tabSelection
-local oldTabSelection = tabSelectionRounded
-local settingSelection = 1
-local settingSelectionRounded = settingSelection
-local oldSettingSelection = settingSelection
+local column = "tabs"
+
+local tabs = VerticalSelector(#tabOrder)
+local settingsList = VerticalSelector(#settingsOrder[tabOrder[1]])
+
+tabs.selectionChangeFunc = function ()
+    playSound(sfx.tap)
+    settingsList:setItemNumber(#settingsOrder[tabOrder[tabs.selectionRounded]])
+    settingsList.selection = math.min(#settingsOrder[tabOrder[tabs.selectionRounded]], settingsList.selection)
+end
+tabs.beforeDrawFunc = function (x, y)
+    if column ~= "tabs" then return end
+    gfx.setColor(gfx.kColorWhite)
+    gfx.fillRoundRect(x-2, y-2+(tabs.selection-1)*tabs.itemSpacing, tabIconW+4, tabIconH+4, 2)
+end
+tabs.itemDrawFunc = function (i, x, y)
+    tabIcons[tabOrder[i]]:draw(x, y)
+end
+tabs.itemSpacing = tabIconH+4
+tabs.centerItems = true
+tabs.x = 4
+tabs.y = screenCenterY
+tabs.crankSensitivity = 1/90
+
+settingsList.width = settingsWidth
+settingsList.itemHeight = settingsHeight
+local offset
+
+local lx1, ly1, lx2, ly2
+local valPercent
+local r <const> = 8
+local function drawKnob(val, min, max, x, y)
+    valPercent = val/(max-min)
+    gfx.setLineWidth(2)
+    if not (trunc(val, 0.001) <= 0) then gfx.drawArc(x, y, r, 195, valPercent*320+195) end
+    gfx.setLineWidth(1)
+    lx1, ly1 = pointFromCircle(x, y, r, valPercent*320+105)
+    lx2, ly2 = pointFromCircle(x, y, r*0.4, valPercent*320+105)
+    gfx.drawLine(lx1, ly1, lx2, ly2)
+    gfx.setLineWidth(0)
+    gfx.drawCircleAtPoint(x, y, r*0.4)
+end
+
+local highlightX, highlightW
+settingsList.beforeDrawFunc = function (x, y)
+    offset = round(settingsList.itemSpacing*(settingsList.selection-settingsList.selectionRounded))
+
+    if column ~= "settings" and column ~= "editing" then return end
+
+    gfx.setColor(gfx.kColorWhite)
+    highlightX = settingsList.x-2
+    highlightW = settingsList.width+4
+    if column == "editing" then
+        highlightX = settingsList.x+settingsList.width-18-2
+        highlightW = 18+4
+    end
+    gfx.fillRoundRect(highlightX, settingsList.y-settingsList.itemSpacing*0.5, highlightW, settingsList.itemSpacing, 2)
+end
+
+local currentSetting, currentSettingType
+settingsList.itemDrawFunc = function (i, x, y)
+    currentSetting = settingsOrder[tabOrder[tabs.selectionRounded]][i]
+
+    gfx.setImageDrawMode(gfx.kDrawModeNXOR)
+    settingsLabels[currentSetting]:draw(x, y-(settingsList.itemHeight*0.5)-offset)
+
+    if currentSetting == "resetSave" or currentSetting == "audioOffset" then
+        gfx.setImageDrawMode(gfx.kDrawModeCopy)
+        return
+    end
+
+    currentSettingType = type(settings[currentSetting])
+    if currentSettingType == "boolean" then
+        gfx.setImageDrawMode(gfx.kDrawModeXOR)
+        if settings[currentSetting] then
+            checkboxTrue:drawAnchored(x+settingsList.width, y-offset, 1.0, 0.5)
+        else
+            checkboxFalse:drawAnchored(x+settingsList.width, y-offset, 1.0, 0.5)
+        end
+    elseif currentSettingType == "number" then
+        if currentSetting == "musicVolume" or currentSetting == "sfxVolume" then
+            gfx.setColor(gfx.kColorXOR)
+            drawKnob(settings[currentSetting], numericSetting[currentSetting].min, numericSetting[currentSetting].max, x+settingsList.width-settingsList.itemHeight*0.5, y-offset)
+        else
+            gfx.drawTextInRect(tostring(settings[currentSetting]), x+settingsList.width-settingsList.itemHeight, y-(settingsList.itemHeight*0.5)-offset, settingsList.itemHeight, settingsList.itemHeight, nil, nil, kTextAlignment.center, fonts.orbeatsSans)
+        end
+    end
+    
+    gfx.setImageDrawMode(gfx.kDrawModeCopy)
+end
+
+settingsList.selectionChangeFunc = function ()
+    playSound(sfx.click)
+end
+settingsList.itemSpacing = settingsList.itemHeight+4
+settingsList.moveItems = true
+settingsList.x = tabIconW+16
+settingsList.y = screenCenterY
+settingsList.crankSensitivity = 1/90
+settingsList.quickNav = true
+settingsList.loops = false
+settingsList.active = false
+
 
 local arcRadiusTimer = tmr.new(0, 0, 0)
+
+local marquee = TextMarquee(marqueeStatelist, fonts.orbeatsSans)
+marquee.y = 2
+marquee.beforeDrawFunc = function (_width, height)
+    gfx.setColor(gfx.kColorWhite)
+    gfx.fillRect(0, marquee.y-2, screenWidth, height+4)
+    gfx.setColor(gfx.kColorBlack)
+    gfx.setLineWidth(2)
+    gfx.drawLine(0, marquee.y+height+2, screenWidth, marquee.y+height+2)
+end
+marquee:setState(column)
 
 local starsXTimer = tmr.new(0, screenWidth, screenWidth)
 local starsBg = gfx.image.new("sprites/stars")
 
 local inputXTimer = tmr.new(0, 0, 0)
+--#endregion
 
+--#region Local functions
 local function readSettings()
 
     settingsText = {}
@@ -158,6 +335,7 @@ local function readSettings()
 end
 
 local function resetAnim()
+    marquee:stop()
     textXTimer = replaceTimer(textXTimer, 0, -100, -100)
     arcRadiusTimer = replaceTimer(arcRadiusTimer, 0, 0, 0)
     starsXTimer = replaceTimer(starsXTimer, 0, screenWidth, screenWidth)
@@ -165,13 +343,65 @@ local function resetAnim()
 end
 
 local function startAnim()
+    marquee:start()
     textXTimer = replaceTimer(textXTimer, animationTime, -100, 0, ease.outBack)
-    arcRadiusTimer = replaceTimer(arcRadiusTimer, 3000, 0, screenWidth)
+    arcRadiusTimer = replaceTimer(arcRadiusTimer, 1000, 0, screenHeight/arcNum)
     arcRadiusTimer.repeats = true
     starsXTimer = replaceTimer(starsXTimer, 500, screenWidth*1.5, screenWidth/2, ease.outCubic)
     inputXTimer = replaceTimer(inputXTimer, animationTime, 0, 1, ease.outBack)
 end
 
+local selectedSetting, selectedType
+local tempValue, oldValue
+local settingCrankSensitivity = 1/60
+local function editSetting()
+    selectedSetting = settingsOrder[tabOrder[tabs.selectionRounded]][settingsList.selectionRounded]
+    selectedType = type(settings[selectedSetting])
+
+    if selectedType == "number" then
+        if bPressed or aPressed then
+            column = "settings"
+            marquee:setState(column)
+            settingsList.active = true
+            tempValue = nil
+            playSound(sfx.high)
+            return
+        end
+
+        if tempValue == nil then
+            tempValue = settings[selectedSetting]
+            oldValue = tempValue
+        end
+
+        if leftPressed or downPressed then
+            settings[selectedSetting] -= numericSetting[selectedSetting].inc
+            tempValue -= numericSetting[selectedSetting].inc
+        end
+        if rightPressed or upPressed then
+            settings[selectedSetting] += numericSetting[selectedSetting].inc
+            tempValue += numericSetting[selectedSetting].inc
+        end
+
+        if numericSetting[selectedSetting].integer then
+            tempValue += crankChange*settingCrankSensitivity*numericSetting[selectedSetting].inc
+            settings[selectedSetting] = math.floor(tempValue)
+            if oldValue ~= settings[selectedSetting] then
+                oldValue = settings[selectedSetting]
+                playSound(sfx.click)
+            end
+        else
+            settings[selectedSetting] += crankChange*settingCrankSensitivity*numericSetting[selectedSetting].inc
+            if selectedSetting == "musicVolume" then setMenuMusicVolume(1) end -- refresh the music volume with the new global settings
+        end
+
+        tempValue = clamp(tempValue, numericSetting[selectedSetting].min, numericSetting[selectedSetting].max)
+        settings[selectedSetting] = clamp(settings[selectedSetting], numericSetting[selectedSetting].min, numericSetting[selectedSetting].max)
+
+    end
+end
+--#endregion
+
+--#region Global functions
 function updateSettings()
 
     -- init settings menu
@@ -183,76 +413,51 @@ function updateSettings()
     end
     
     -- check inputs
-    if bPressed then
-        if column == 1 then
-            toMenu = true
-            sfx.low:play()
-        else
-            column -= 1
-            sfx.mid:play()
-        end
-    end
-    if leftPressed or rightPressed or aPressed then
-        if column == 1 then
-            column += 1
-        elseif type(settings[settingsOrder[settingSelectionRounded]]) == "boolean" then
-            settings[settingsOrder[settingSelectionRounded]] = not settings[settingsOrder[settingSelectionRounded]]
-            sfx.tap:play()
-        elseif type(settings[settingsOrder[settingSelectionRounded]]) == "number" then
-            if settingsOrder[settingSelectionRounded] == "notePattern" then
-                if leftPressed then
-                    settings[settingsOrder[settingSelectionRounded]] -= 1
-                else
-                    settings[settingsOrder[settingSelectionRounded]] += 1
-                end
-                if settings[settingsOrder[settingSelectionRounded]] > #notePatterns then
-                    settings[settingsOrder[settingSelectionRounded]] = 1
-                elseif settings[settingsOrder[settingSelectionRounded]] < 1 then
-                    settings[settingsOrder[settingSelectionRounded]] = #notePatterns
-                end
-                sfx.tap:play()
-            elseif settingsOrder[settingSelectionRounded] == "sfx" then
-                if leftPressed then
-                    settings[settingsOrder[settingSelectionRounded]] -= 1
-                else
-                    settings[settingsOrder[settingSelectionRounded]] += 1
-                end
-                if settings[settingsOrder[settingSelectionRounded]] > #sfx.hit then
-                    settings[settingsOrder[settingSelectionRounded]] = 1
-                elseif settings[settingsOrder[settingSelectionRounded]] < 1 then
-                    settings[settingsOrder[settingSelectionRounded]] = #sfx.hit
-                end
-                sfx.hit[settings[settingsOrder[settingSelectionRounded]]]:play()
-            end
-        else
-            if settingsOrder[settingSelectionRounded] == "resetSave" then
-                sfx.tap:play()
-                toMenu = false
-                fadeOut = 1
-                init = true
-                settingSelection = 1
-                resetAnim()
-                pd.datastore.write(settings, "settings")
-                return "reset"
+    if column == "editing" then
+        editSetting()
+    else
+        if bPressed or leftPressed then
+            if column == "tabs" then
+                toMenu = true
+                playSound(sfx.low)
+            else
+                column = "tabs"
+                marquee:setState(column)
+                tabs.active = true
+                settingsList.active = false
+                playSound(sfx.mid)
             end
         end
-
-        readSettings()
+        if aPressed or rightPressed then
+            if column == "tabs" then
+                column = "settings"
+                marquee:setState(column)
+                tabs.active = false
+                settingsList.active = true
+                playSound(sfx.high)
+            else
+                -- if resetting the save, go to that menu immediately
+                if settingsOrder[tabOrder[tabs.selectionRounded]][settingsList.selectionRounded] == "resetSave" then return "reset" end
+                -- if setting the audio offset, go to that menu immediately
+                if settingsOrder[tabOrder[tabs.selectionRounded]][settingsList.selectionRounded] == "audioOffset" then return "settings" end
+                -- if changing a bool, do that
+                if type(settings[settingsOrder[tabOrder[tabs.selectionRounded]][settingsList.selectionRounded]]) == "boolean" then
+                    settings[settingsOrder[tabOrder[tabs.selectionRounded]][settingsList.selectionRounded]] = not settings[settingsOrder[tabOrder[tabs.selectionRounded]][settingsList.selectionRounded]]
+                else
+                    column = "editing"
+                    marquee:setState(column)
+                    settingsList.active = false
+                end
+                playSound(sfx.click)
+            end
+        end
     end
-    if downPressed then
-        settingSelection = settingSelectionRounded+1
+    
+    if column == "tabs" then
+        tabs:update()
+    else
+        settingsList:update()
     end
-    if upPressed then
-        settingSelection = settingSelectionRounded-1
-    end
-    settingSelection += crankChange/90
-    settingSelectionRounded = round(settingSelection)
-    if oldSettingSelection ~= settingSelectionRounded then
-        sfx.click:play()
-        oldSettingSelection = settingSelectionRounded
-    end
-    settingSelection = math.min(#settingsText, math.max(settingSelection, 1))
-
     -- check if we're going back to the menu
     if toMenu then
         if fadeOut > 0 then
@@ -271,70 +476,72 @@ function updateSettings()
     return "settings"
 end
 
+local tabsBgPattern <const> = {0x0, 0x22, 0x0, 0x88, 0x0, 0x22, 0x0, 0x88}
 function drawSettings()
 
     -- draw the stars background
-    starsBg:draw(starsXTimer.value, 0)
+    -- starsBg:draw(starsXTimer.value, 0)
+
+    -- draw settings column
+    settingsList:draw()
 
     -- draw the example Slide note
-    local arcRadius = arcRadiusTimer.value
-    local arcX = starsXTimer.value+screenWidth/2
-    local arcY = 180
-    local arcStart = 265
-    local arcEnd = 275
+    local arcRadius
     gfx.setPattern(notePatterns[settings.notePattern])
-    gfx.setLineWidth(5*(arcRadius/screenWidth))
-    gfx.drawArc(arcX, arcY, arcRadius, arcStart, arcEnd)
+    for i=1,arcNum do
+        arcRadius = arcRadiusTimer.value+(screenHeight/arcNum)*(i-1)
+        gfx.setLineWidth(5*(arcRadius/screenHeight))
+        gfx.drawArc(arcX, arcY, arcRadius, arcStart, arcEnd)
+    end
     -- draw the planet the Slide note is coming from
-    local planetRadius = 30
     gfx.fillCircleAtPoint(arcX, arcY, planetRadius)
     gfx.setColor(gfx.kColorBlack)
     gfx.setLineWidth(3)
     gfx.drawCircleAtPoint(arcX, arcY, planetRadius)
 
-    -- draw the list of settings
-    drawList(settingsText, settingSelectionRounded, 3, 3+textXTimer.value, 200, 240, 3, fontFamilies.orbeatsSans, true, true)
+    -- draw the input prompts marquee
+    marquee:draw()
 
-    -- draw the game version number
-    local versionWidth, versionHeight = gfx.getTextSize(pd.metadata.version, fontFamilies.orbeatsSmall)
-    local versionPadding = 2
-    gfx.setImageDrawMode(gfx.kDrawModeInverted)
-    gfx.drawText(pd.metadata.version, versionPadding, screenHeight-versionHeight-versionPadding, fontFamilies.orbeatsSmall)
-    gfx.setImageDrawMode(gfx.kDrawModeCopy)
+    -- draw the tabs column
+    gfx.setPattern(tabsBgPattern)
+    gfx.fillRect(0, 0, tabIconW+8, screenHeight)
+    gfx.setColor(gfx.kColorWhite)
+    gfx.setLineWidth(2)
+    gfx.drawLine(tabIconW+9, 0, tabIconW+9, screenHeight)
+    tabs:draw()
 
-    -- draw the input prompts
-    local padding = 3
-    local roundedness = 3
-    local inputY = 3
-    inputX = inputXTimer.value
-    -- draw the right prompts
-    -- draw the scroll prompt
-    inputTextWidth, inputTextHeight = gfx.getTextSize(inputText.scroll, fontFamilies.orbeatsSans)
-    inputXScaled = screenWidth-inputX*(inputTextWidth+padding*2)
-    gfx.setColor(gfx.kColorWhite)
-    gfx.fillRoundRect(inputXScaled, inputY, inputTextWidth+padding*2, inputTextHeight+padding*2, roundedness)
-    gfx.setColor(gfx.kColorBlack)
-    gfx.setLineWidth(2)
-    gfx.drawRoundRect(inputXScaled, inputY, inputTextWidth+padding*2, inputTextHeight+padding*2, roundedness)
-    gfx.drawText(inputText.scroll, inputXScaled+padding, inputY+padding, fontFamilies.orbeatsSans)
-    -- draw the select prompt
-    inputTextWidth, inputTextHeight = gfx.getTextSize(inputText.select, fontFamilies.orbeatsSans)
-    inputXScaled = screenWidth-inputX*(inputTextWidth+padding*2)
-    gfx.setColor(gfx.kColorWhite)
-    gfx.fillRoundRect(inputXScaled, inputTextHeight+padding*2+inputY, inputTextWidth+padding*2, inputTextHeight+padding*2, roundedness)
-    gfx.setColor(gfx.kColorBlack)
-    gfx.setLineWidth(2)
-    gfx.drawRoundRect(inputXScaled, inputTextHeight+padding*2+inputY, inputTextWidth+padding*2, inputTextHeight+padding*2, roundedness)
-    gfx.drawText(inputText.select, inputXScaled+padding, inputY+inputTextHeight+padding*3, fontFamilies.orbeatsSans)
-    -- draw the save prompt
-    inputTextWidth, inputTextHeight = gfx.getTextSize(inputText.save, fontFamilies.orbeatsSans)
-    inputXScaled = screenWidth-inputX*(inputTextWidth+padding*2)
-    gfx.setColor(gfx.kColorWhite)
-    gfx.fillRoundRect(inputXScaled, (inputTextHeight+padding*2)*2+inputY, inputTextWidth+padding*2, inputTextHeight+padding*2, roundedness)
-    gfx.setColor(gfx.kColorBlack)
-    gfx.setLineWidth(2)
-    gfx.drawRoundRect(inputXScaled, (inputTextHeight+padding*2)*2+inputY, inputTextWidth+padding*2, inputTextHeight+padding*2, roundedness)
-    gfx.drawText(inputText.save, inputXScaled+padding, inputY+inputTextHeight*2+padding*5, fontFamilies.orbeatsSans)
+    -- local padding = 3
+    -- local roundedness = 3
+    -- local inputY = 3
+    -- inputX = inputXTimer.value
+    -- -- draw the right prompts
+    -- -- draw the scroll prompt
+    -- inputTextWidth, inputTextHeight = gfx.getTextSize(inputText.scroll, fontFamilies.orbeatsSans)
+    -- inputXScaled = screenWidth-inputX*(inputTextWidth+padding*2)
+    -- gfx.setColor(gfx.kColorWhite)
+    -- gfx.fillRoundRect(inputXScaled, inputY, inputTextWidth+padding*2, inputTextHeight+padding*2, roundedness)
+    -- gfx.setColor(gfx.kColorBlack)
+    -- gfx.setLineWidth(2)
+    -- gfx.drawRoundRect(inputXScaled, inputY, inputTextWidth+padding*2, inputTextHeight+padding*2, roundedness)
+    -- gfx.drawText(inputText.scroll, inputXScaled+padding, inputY+padding, fontFamilies.orbeatsSans)
+    -- -- draw the select prompt
+    -- inputTextWidth, inputTextHeight = gfx.getTextSize(inputText.select, fontFamilies.orbeatsSans)
+    -- inputXScaled = screenWidth-inputX*(inputTextWidth+padding*2)
+    -- gfx.setColor(gfx.kColorWhite)
+    -- gfx.fillRoundRect(inputXScaled, inputTextHeight+padding*2+inputY, inputTextWidth+padding*2, inputTextHeight+padding*2, roundedness)
+    -- gfx.setColor(gfx.kColorBlack)
+    -- gfx.setLineWidth(2)
+    -- gfx.drawRoundRect(inputXScaled, inputTextHeight+padding*2+inputY, inputTextWidth+padding*2, inputTextHeight+padding*2, roundedness)
+    -- gfx.drawText(inputText.select, inputXScaled+padding, inputY+inputTextHeight+padding*3, fontFamilies.orbeatsSans)
+    -- -- draw the save prompt
+    -- inputTextWidth, inputTextHeight = gfx.getTextSize(inputText.save, fontFamilies.orbeatsSans)
+    -- inputXScaled = screenWidth-inputX*(inputTextWidth+padding*2)
+    -- gfx.setColor(gfx.kColorWhite)
+    -- gfx.fillRoundRect(inputXScaled, (inputTextHeight+padding*2)*2+inputY, inputTextWidth+padding*2, inputTextHeight+padding*2, roundedness)
+    -- gfx.setColor(gfx.kColorBlack)
+    -- gfx.setLineWidth(2)
+    -- gfx.drawRoundRect(inputXScaled, (inputTextHeight+padding*2)*2+inputY, inputTextWidth+padding*2, inputTextHeight+padding*2, roundedness)
+    -- gfx.drawText(inputText.save, inputXScaled+padding, inputY+inputTextHeight*2+padding*5, fontFamilies.orbeatsSans)
 
     -- draw the fade out
     if fadeOut ~= 1 then
@@ -343,91 +550,4 @@ function drawSettings()
         gfx.fillRect(0, 0, screenWidth, screenHeight)
     end
 end
-
-local function truncateString(string, width, font)
-    local stringWidth = gfx.getTextSize(string, font)
-    local newString = string
-
-    while stringWidth > width do
-        if newString:sub(-3) == "..." then
-            newString = newString:sub(1, newString:len()-4).."..."
-        else
-            newString = newString:sub(1, newString:len()-1).."..."
-        end
-        stringWidth = gfx.getTextSize(newString, font)
-    end
-
-    return newString
-end
-
-function drawScrollingList(list, selectedItem, x, y, width, height, padding, font, fill, invert)
-    local textHeight = font[playdate.graphics.font.kVariantNormal]:getHeight()
-    local maxItems = math.floor(height/(textHeight+padding))
-    for i=math.max(math.ceil(selectedItem-maxItems/2+1), 1),#list do
-        local textY = y+(textHeight+padding)*(math.min(i, math.floor(i-selectedItem+maxItems/2))-1)+padding
-        local textX = x+padding
-        
-        local truncatedText = truncateString(list[i], width, font)
-        local selectBoxColor = gfx.kColorBlack
-        local selectedTextColor = gfx.kDrawModeInverted
-        local textColor = gfx.kDrawModeCopy
-        if invert then
-            selectBoxColor = gfx.kColorWhite
-            selectedTextColor = gfx.kDrawModeCopy
-            textColor = gfx.kDrawModeInverted
-        end
-        if selectedItem == i then
-            local textWidth = gfx.getTextSize(truncatedText, font)
-            gfx.setColor(selectBoxColor)
-            if fill then
-                gfx.fillRoundRect(textX-padding, textY-padding, textWidth+padding*2, textHeight+padding*2, 3)
-                gfx.setImageDrawMode(selectedTextColor)
-                gfx.drawText(truncatedText, textX, textY, font)
-            else
-                gfx.drawRoundRect(textX-padding, textY-padding, textWidth+padding*2, textHeight+padding*2, 3)
-                gfx.setImageDrawMode(textColor)
-                gfx.drawText(truncatedText, textX, textY, font)
-            end
-        else
-            gfx.setImageDrawMode(textColor)
-            gfx.drawText(truncatedText, textX, textY, font)
-        end
-    end
-    gfx.setImageDrawMode(gfx.kDrawModeCopy)
-end
-
-function drawList(list, selectedItem, x, y, width, height, padding, font, fill, invert)
-    local textHeight = font[playdate.graphics.font.kVariantNormal]:getHeight()
-    local maxItems = math.floor(height/(textHeight+padding))
-    for i=1,math.min(#list, maxItems) do
-        local textY = y+(textHeight+padding)*(i-1)+padding
-        local textX = x+padding
-        
-        local truncatedText = truncateString(list[i], width, font)
-        local selectBoxColor = gfx.kColorBlack
-        local selectedTextColor = gfx.kDrawModeInverted
-        local textColor = gfx.kDrawModeCopy
-        if invert then
-            selectBoxColor = gfx.kColorWhite
-            selectedTextColor = gfx.kDrawModeCopy
-            textColor = gfx.kDrawModeInverted
-        end
-        if selectedItem == i then
-            local textWidth = gfx.getTextSize(truncatedText, font)
-            gfx.setColor(selectBoxColor)
-            if fill then
-                gfx.fillRoundRect(textX-padding, textY-padding, textWidth+padding*2, textHeight+padding*2, 3)
-                gfx.setImageDrawMode(selectedTextColor)
-                gfx.drawText(truncatedText, textX, textY, font)
-            else
-                gfx.drawRoundRect(textX-padding, textY-padding, textWidth+padding*2, textHeight+padding*2, 3)
-                gfx.setImageDrawMode(textColor)
-                gfx.drawText(truncatedText, textX, textY, font)
-            end
-        else
-            gfx.setImageDrawMode(textColor)
-            gfx.drawText(truncatedText, textX, textY, font)
-        end
-    end
-    gfx.setImageDrawMode(gfx.kDrawModeCopy)
-end
+--#endregion

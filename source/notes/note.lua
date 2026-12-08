@@ -44,11 +44,8 @@ function Note:init(spawnBeat, hitBeat, spd, width, pos, spin, dur)
 
     -- LOD drawing values
     -- width never changes, so it's best these are only calculated once
-    self.theta = rad(self.width)
     self.steps = max(ceil(self.width*iStepSize), 1)
-    local steppedTheta = self.theta/self.steps
-    self.ctheta = cos(steppedTheta)
-    self.stheta = sin(steppedTheta)
+    self.ctheta, self.stheta, self.theta = getThetas(self.steps, self.width)
 end
 
 local oldRadius
@@ -163,10 +160,10 @@ function drawNoteArc(x, y, r, startAngle, endAngle, steps, ctheta, stheta, force
         px, py, qx, qy = nil, nil, nil, nil
 
         if forceReturnStart or forceReturnEnd then
-            px, py = pointFromCirclePosition(x, y, r, startAngle-90)
+            px, py = pointFromCircle(x, y, r, startAngle-90)
             
             if forceReturnEnd then 
-                -- calculate endAngle position without using pointFromCirclePosition
+                -- calculate endAngle position without using pointFromCircle
                 dx, dy = px - x, py - y
                 for i=steps,1,-1 do
                     x2 = ctheta*dx - stheta*dy
@@ -182,11 +179,11 @@ function drawNoteArc(x, y, r, startAngle, endAngle, steps, ctheta, stheta, force
     end
 
     -- is LOD'd
-    px, py = pointFromCirclePosition(x, y, r, startAngle-90)
+    px, py = pointFromCircle(x, y, r, startAngle-90)
     qx, qy = drawLineArc(x, y, px, py, steps, ctheta, stheta)
     return px, py, qx, qy
 
-    -- px, py = pointFromCirclePosition(x, y, r, startAngle-90)
+    -- px, py = pointFromCircle(x, y, r, startAngle-90)
     -- drawZapTest(x, y, px, py, width, r)
     -- return px, py
 end
@@ -202,18 +199,9 @@ end
 ---@return number endX
 ---@return number endY
 function drawLineArc(x, y, px, py, steps, ctheta, stheta)
-    x1, y1 = px, py
-    dx, dy = x1 - x, y1 - y
-    for i=steps,1,-1 do
-        x2 = ctheta*dx - stheta*dy
-        y2 = stheta*dx + ctheta*dy
-        gfx.drawLine(x1, y1, x2+x, y2+y)
-        dx = x2
-        dy = y2
-        x1 = x2+x
-        y1 = y2+y
-    end
-    return x1, y1 --return the endAngle position
+    return stepAcrossArc(x, y, px, py, steps, ctheta, stheta, function (x2, y2, x1, y1)
+        gfx.drawLine(x1, y1, x2, y2)
+    end) --returns the endAngle position
 end
 
 -- local rand <const> = math.random

@@ -137,7 +137,7 @@ function updateStatsPage()
     -- check inputs
     if downPressed or bPressed then
         toMenu = true
-        sfx.low:play()
+        playSound(sfx.low)
     end
     scroll += crankChange/45
     if scroll > #statsText-10 or scroll < 1 then

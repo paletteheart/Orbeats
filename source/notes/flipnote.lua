@@ -21,6 +21,7 @@ class('FlipNote').extends(Note)
 function FlipNote:init(spawnBeat, hitBeat, spd, width, pos, spin, dur)
     FlipNote.super.init(self, spawnBeat, hitBeat, spd, width, pos, spin, dur)
     -- width never changes, so it's best these are only calculated once
+    -- don't use getThetas, it's faster this way
     local iTheta = (2*PI)-self.theta
     local arrowSteppedTheta = iTheta*0.5 -- two steps are all that's necessary for the arrow of a flip note
     self.arrowctheta = cos(arrowSteppedTheta)

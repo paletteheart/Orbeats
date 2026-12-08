@@ -43,10 +43,19 @@ local ratingXTimer = tmr.new(0, ratingCurrentX, ratingCurrentX)
 
 local continueCurrentY = screenHeight
 local continueYTimer = tmr.new(0, continueCurrentY, continueCurrentY)
-local tickerTimer = tmr.new(0, 0, 0)
-tickerTimer.repeats = true
-local tickerText <const> = "To Menu:"..char.up.."/"..char.A.." "..char.div.." Retry:"..char.down.."/"..char.B.." "..char.div.." "
-local tickerTextWidth = gfx.getTextSize(tickerText, fontFamilies.orbeatsSans)
+local marqueeStateList <const> = {
+    controls = "To Menu:"..char.up.."/"..char.A.." "..char.div.." Retry:"..char.down.."/"..char.B.." "..char.div.." "
+}
+local marquee = TextMarquee(marqueeStateList, fonts.orbeatsSans)
+marquee:setState("controls")
+marquee.y = continueCurrentY
+marquee.beforeDrawFunc = function (_width, height)
+    gfx.setColor(gfx.kColorWhite)
+    gfx.fillRect(0, marquee.y-2, screenWidth, height+4)
+    gfx.setColor(gfx.kColorBlack)
+    gfx.setLineWidth(2)
+    gfx.drawLine(0, marquee.y-3, screenWidth, marquee.y-3)
+end
 
 local sheen = Sheen()
 
@@ -65,7 +74,7 @@ local function initEndScreen()
         ratingXTimer = replaceTimer(ratingXTimer, animationTime, ratingCurrentX, screenWidth-ratingImageWidth-5, ease.outCubic)
     end)
     tmr.new(animationTime, function()
-        continueYTimer = replaceTimer(continueYTimer, animationTime, continueCurrentY, 215, ease.outCubic)
+        continueYTimer = replaceTimer(continueYTimer, animationTime, continueCurrentY, 220, ease.outCubic)
     end)
     
     if music:isPlaying() and not failed then
@@ -78,8 +87,8 @@ local function initEndScreen()
     end
 
     sheen:start()
-    tickerTimer = replaceTimer(tickerTimer, 7500, 0, tickerTextWidth)
-    tickerTimer.repeats = true
+    
+    marquee:start()
 
     -- calculate what rating they got
     if pointPercentage >= 0.9 then
@@ -148,7 +157,8 @@ local function initEndScreen()
 end
 
 local function resetAnimationValues()
-    sheenTimer = replaceTimer(sheenTimer, 0, 600, 600)
+    sheen:stop()
+    marquee:stop()
     completedCurrentY = -45
     completedYTimer = replaceTimer(completedYTimer, 0, completedCurrentY, completedCurrentY)
     statsCurrentX = -165
@@ -174,12 +184,12 @@ function updateEndScreen()
         if upPressed or aPressed then
             toMenu = true
             restart = false
-            sfx.low:play()
+            playSound(sfx.low)
         end
         if downPressed or bPressed then
             restart = true
             toMenu = false
-            sfx.low:play()
+            playSound(sfx.low)
         end
     end
 
@@ -287,12 +297,7 @@ function drawEndScreen()
         gfx.setColor(gfx.kColorWhite)
         gfx.fillRect(0, continueCurrentY, screenWidth, 25)
         -- draw continue text
-        local tickerX1 = tickerTimer.value
-        local tickerX2 = tickerTimer.value-tickerTextWidth
-        local tickerX3 = tickerTimer.value+tickerTextWidth
-        gfx.drawText(tickerText, tickerX1, continueCurrentY+5, fontFamilies.orbeatsSans)
-        gfx.drawText(tickerText, tickerX2, continueCurrentY+5, fontFamilies.orbeatsSans)
-        gfx.drawText(tickerText, tickerX3, continueCurrentY+5, fontFamilies.orbeatsSans)
+        marquee:draw(continueCurrentY)
     end
 
     -- draw fade out if fading out

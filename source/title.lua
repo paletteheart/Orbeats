@@ -212,7 +212,7 @@ function updateTitleScreen()
 
     -- check if any button has been pressed
     if (upPressed or downPressed or leftPressed or rightPressed or aPressed or bPressed) and not start then
-        sfx.mid:play()
+        playSound(sfx.mid)
         sfx.jingle:stop()
         start = true
     end
@@ -285,7 +285,7 @@ function drawTitleScreen()
         gfx.setColor(gfx.kColorWhite)
         gfx.setDitherPattern(orbitDither+0.25*(currentBeat%1))
         gfx.setLineWidth(7*(1-currentBeat%1))
-        gfx.drawCircleAtPoint(orbitCenterX, orbitCenterY, orbitRadius-pulseDepth-pulseLength*(currentBeat%1))
+        gfx.drawCircleAtPoint(orbitCenterX-titleParallax.x, orbitCenterY-titleParallax.y, orbitRadius-pulseDepth-pulseLength*(currentBeat%1))
     end
 
     if drawTitle then
@@ -346,6 +346,13 @@ function drawTitleScreen()
         gfx.fillRoundRect(inputX, inputCurrentY, textWidth+6, 30, 3)
         gfx.drawText(inputText, inputX+3, inputCurrentY+5, fontFamilies.orbeatsSans)
     end
+
+    -- draw the game version number
+    local versionWidth, versionHeight = gfx.getTextSize(pd.metadata.version, fontFamilies.orbeatsSmall)
+    local versionPadding = 2
+    gfx.setImageDrawMode(gfx.kDrawModeFillWhite)
+    gfx.drawText(pd.metadata.version, versionPadding, screenHeight-versionHeight-versionPadding, fontFamilies.orbeatsSmall)
+    gfx.setImageDrawMode(gfx.kDrawModeCopy)
 
     -- draw the fade out if fading out
     if fadeOut < 1 then

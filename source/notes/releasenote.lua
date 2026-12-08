@@ -22,9 +22,7 @@ function ReleaseNote:init(spawnBeat, hitBeat, spd, width, pos, spin, dur)
     ReleaseNote.super.init(self, spawnBeat, hitBeat, spd, width, pos, spin, dur)
     -- width never changes, so it's best these are only calculated once
     self.arrowsteps = max(ceil(self.steps*0.5)-1, 1)
-    local arrowSteppedTheta = self.theta/self.arrowsteps
-    self.arrowctheta = cos(arrowSteppedTheta)
-    self.arrowstheta = sin(arrowSteppedTheta)
+    self.arrowctheta, self.arrowstheta = getThetas(self.arrowsteps, self.theta, true)
     self.arrowoffset = min(arrowStepAngle, (self.width/self.arrowsteps)*0.5)
 end
 
@@ -88,13 +86,13 @@ function ReleaseNote:draw(x, y, radius)
     --draw tris
     offsetAngle = noteStartAngle-self.arrowoffset
 
-    xa1, ya1 = pointFromCirclePosition(x, y, self.radius*0.8, offsetAngle-90)
+    xa1, ya1 = pointFromCircle(x, y, self.radius*0.8, offsetAngle-90)
     dxa, dya = xa1 - x, ya1 - y
 
-    xb1, yb1 = pointFromCirclePosition(x, y, self.radius*0.9, offsetAngle-95)
+    xb1, yb1 = pointFromCircle(x, y, self.radius*0.9, offsetAngle-95)
     dxb, dyb = xb1 - x, yb1 - y
 
-    -- calculate the position of xc and yc without using pointFromCirclePosition
+    -- calculate the position of xc and yc without using pointFromCircle
     ctheta = basectheta
     stheta = basestheta
     xb2 = ctheta*dxb - stheta*dyb
